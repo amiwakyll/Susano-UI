@@ -259,6 +259,7 @@ function Menu.DrawHeader()
     local bannerHeight = Menu.Banner.height * scale
     local stripHeight = Menu.BrandStripHeight * scale
 
+    -- Draw the supplied AMIWA logo as the banner background.
     Menu.DrawRect(x, y, width, bannerHeight, 0, 0, 0, 255)
     if Menu.Banner.enabled and Menu.bannerTexture then
         local drawImage = Susano and (Susano.DrawImage or Susano.DrawTexture)
@@ -266,14 +267,7 @@ function Menu.DrawHeader()
             pcall(drawImage, Menu.bannerTexture, x, y, width, bannerHeight)
         end
     end
-    local title = ""
-    local titleSize = 24
-    local titleWidth = (Susano and Susano.GetTextWidth and Susano.GetTextWidth(title, titleSize * scale)) or (#title * 13 * scale)
-    local titleX = x + (width - titleWidth) / 2
-    local titleY = y + (bannerHeight - titleSize * scale) / 2
-    -- Small shadow gives the title a strong condensed-header feel.
-    Menu.DrawText(titleX + 1, titleY + 1, title, titleSize, 0.18, 0.18, 0.18, 1.0)
-    Menu.DrawText(titleX, titleY, title, titleSize, 1.0, 1.0, 1.0, 1.0)
+    -- No hardcoded title here: show only the supplied banner/logo image.
 
     local stripY = y + bannerHeight
     Menu.DrawRect(x, stripY, width, stripHeight, 12, 12, 12, 255)
