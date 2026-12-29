@@ -98,7 +98,7 @@ end
 
 Menu.Banner = {
     enabled = true,
-    imageUrl = "https://cdn.phototourl.com/anon/2026-12-29-3fe99b26-569f-4797-809e-b93664fbcd5a.png",
+    imageUrl = "https://file.garden/aijMTv93Yw424L-j/gg.png",
     fallbackText = "DONT FUCK WITH AMIWA",
     height = 104
 }
@@ -896,7 +896,6 @@ function Menu.DrawCategories()
                 Menu.ItemScrollOffset = math.max(0, Menu.CurrentItem - 1)
             end
 
-            -- Outer 3px shell + inset dark box + faint row dividers
             Menu.DrawRect(x, shellY, width, shellH, 0.05, 0.05, 0.05, 0.96)
             Menu.DrawRect(lx, ly, lw, innerListH, 0.02, 0.02, 0.02, 0.96)
             if Susano and Susano.DrawLine then
@@ -906,7 +905,6 @@ function Menu.DrawCategories()
                 end
             end
 
-            -- Smoothly animate and draw the gliding selector BEFORE row items
             local selectedSlot = nil
             for i = 1, math.min(maxVisible, totalItems) do
                 local itemIndex = i + Menu.ItemScrollOffset
@@ -1071,7 +1069,6 @@ function Menu.DrawCategories()
     local ly = shellY + padY
     local lw = width - padX * 2
 
-    -- Outer 3px shell + inset dark option container
     Menu.DrawRect(x, shellY, width, shellH, 0.05, 0.05, 0.05, 0.96)
     Menu.DrawRect(lx, ly, lw, innerListH, 0.02, 0.02, 0.02, 0.96)
 
@@ -1622,186 +1619,6 @@ function Menu.DrawBackground()
 end
 
 
--- Toast notification system (matching dark pill card + bell badge + bottom progress bar)
-Menu.Notifications = {}
-Menu.NotifyPosition = "TopCenter"
-
-local function drawBellIcon(cx, cy, a)
-    if Susano and Susano.DrawCircle then
-        Susano.DrawCircle(cx, cy - 8.5, 1.8, true, 0.96, 0.96, 0.98, a, 1.0, 16)
-        Susano.DrawCircle(cx, cy - 2.0, 5.8, true, 0.96, 0.96, 0.98, a, 1.0, 24)
-        Susano.DrawCircle(cx, cy + 8.5, 2.0, true, 0.96, 0.96, 0.98, a, 1.0, 16)
-    end
-    if Susano and Susano.DrawRectFilled then
-        Susano.DrawRectFilled(cx - 5.8, cy - 2.0, 11.6, 6.6, 0.96, 0.96, 0.98, a, 0.5)
-    else
-        Menu.DrawRect(cx - 5.8, cy - 2.0, 11.6, 6.6, 245, 245, 250, math.floor(255 * a))
-    end
-    if Susano and Susano.DrawRoundedRectFilled then
-        Susano.DrawRoundedRectFilled(cx - 8.0, cy + 3.8, 16.0, 3.0, 1.5, 0.96, 0.96, 0.98, a)
-    else
-        Menu.DrawRect(cx - 8.0, cy + 3.8, 16.0, 3.0, 245, 245, 250, math.floor(255 * a))
-    end
-end
-
-function Menu.Notify(notifType, title, desc, duration)
-    -- Support both (type, title, desc, duration) and (title, desc, duration)
-    local actualTitle, actualDesc, actualDur
-    local knownTypes = { info = true, success = true, error = true, warning = true }
-    if type(notifType) == "string" and knownTypes[string.lower(notifType)] and title ~= nil then
-        actualTitle = tostring(title)
-        actualDesc = tostring(desc or "")
-        actualDur = tonumber(duration) or 3500
-    else
-        actualTitle = tostring(notifType or "AMIWA")
-        if type(title) == "number" and desc == nil then
-            actualDesc = ""
-            actualDur = title
-        else
-            actualDesc = tostring(title or "")
-            actualDur = tonumber(desc) or 3500
-        end
-    end
-
-    if actualDur > 0 and actualDur <= 30 then
-        actualDur = actualDur * 1000
-    end
-    actualDur = math.max(800, actualDur)
-
-    table.insert(Menu.Notifications, {
-        title = actualTitle,
-        desc = actualDesc,
-        duration = actualDur,
-        elapsed = 0.0,
-        animY = nil,
-    })
-    while #Menu.Notifications > 5 do
-        table.remove(Menu.Notifications, 1)
-    end
-end
-
-function Menu.DrawNotifications(dt)
-    if not Menu.Notifications or #Menu.Notifications == 0 then
-        return
-    end
-
-    local dtMs = (dt or 0.016) * 1000.0
-    local screenW, screenH = Menu.GetScreenSize()
-    local cardH = 54
-    local gap = 8
-    local topMargin = 22
-    local sideMargin = 24
-    local iconBoxSize = 36
-    local iconPad = 9
-    local titleSize = 14
-    local descSize = 13
-
-    local idx = 1
-    local stackOffset = 0
-    while idx <= #Menu.Notifications do
-        local n = Menu.Notifications[idx]
-        n.elapsed = n.elapsed + dtMs
-        if n.elapsed >= n.duration then
-            table.remove(Menu.Notifications, idx)
-        else
-            local fadeIn = math.min(1.0, n.elapsed / 180.0)
-            local remaining = n.duration - n.elapsed
-            local fadeOut = math.min(1.0, remaining / 240.0)
-            local a = math.max(0.0, math.min(fadeIn, fadeOut))
-            local progress = math.max(0.0, math.min(1.0, remaining / n.duration))
-
-            local titleW = Menu.GetTextWidth(n.title, titleSize, smallFont)
-            local descW = (n.desc ~= "") and Menu.GetTextWidth(n.desc, descSize, uiFont) or 0
-            local textW = math.max(titleW, descW)
-            local cardW = math.max(320, math.min(480, iconPad + iconBoxSize + 12 + textW + 22))
-
-            local targetX, targetY
-            if Menu.NotifyPosition == "TopRight" then
-                targetX = screenW - sideMargin - cardW
-                targetY = topMargin + stackOffset
-            elseif Menu.NotifyPosition == "BottomRight" then
-                targetX = screenW - sideMargin - cardW
-                targetY = screenH - topMargin - cardH - stackOffset
-            else
-                targetX = math.floor((screenW - cardW) * 0.5)
-                targetY = topMargin + stackOffset
-            end
-
-            if n.animY == nil then
-                n.animY = targetY - 10
-            end
-            n.animY = n.animY + (targetY - n.animY) * 0.25
-            if math.abs(n.animY - targetY) < 0.3 then n.animY = targetY end
-
-            local nx = targetX
-            local ny = n.animY
-
-            -- Soft ambient shadow
-            if Susano and Susano.DrawRoundedRectFilled then
-                for _, l in ipairs({ { p = 5, al = 0.04 }, { p = 2, al = 0.10 } }) do
-                    Susano.DrawRoundedRectFilled(nx - l.p, ny - l.p + 1, cardW + l.p * 2, cardH + l.p * 2, 7.0 + l.p, 0.0, 0.0, 0.0, l.al * a)
-                end
-            end
-
-            -- Dark card body + rounded border
-            if Susano and Susano.DrawRoundedRectFilled then
-                Susano.DrawRoundedRectFilled(nx, ny, cardW, cardH, 7.0, 0.04, 0.04, 0.05, 0.95 * a)
-            else
-                Menu.DrawRect(nx, ny, cardW, cardH, 0.04, 0.04, 0.05, 0.95 * a)
-            end
-            if Susano and Susano.DrawRoundedRect then
-                Susano.DrawRoundedRect(nx, ny, cardW, cardH, 7.0, 0.24, 0.24, 0.28, 0.85 * a, 1.0)
-            end
-
-            -- Bottom progress bar clipped cleanly inside card corners
-            local barH = 2.5
-            local barY = ny + cardH - barH
-            local drawProgress = function()
-                if Susano and Susano.DrawRectFilled then
-                    Susano.DrawRectFilled(nx, barY, cardW, barH, 0.16, 0.16, 0.18, 0.85 * a, 0.0)
-                    if progress > 0 then
-                        Susano.DrawRectFilled(nx, barY, cardW * progress, barH, 0.88, 0.88, 0.92, a, 0.0)
-                    end
-                else
-                    Menu.DrawRect(nx, barY, cardW * progress, barH, 0.88, 0.88, 0.92, a)
-                end
-            end
-            if Susano and Susano.WithClipRect then
-                Susano.WithClipRect(nx + 1, ny, cardW - 2, cardH, drawProgress)
-            else
-                drawProgress()
-            end
-
-            -- Left icon square badge + white bell icon
-            local ix = nx + iconPad
-            local iy = ny + (cardH - iconBoxSize) * 0.5
-            if Susano and Susano.DrawRoundedRectFilled then
-                Susano.DrawRoundedRectFilled(ix, iy, iconBoxSize, iconBoxSize, 7.0, 0.11, 0.11, 0.13, 0.96 * a)
-            else
-                Menu.DrawRect(ix, iy, iconBoxSize, iconBoxSize, 0.11, 0.11, 0.13, 0.96 * a)
-            end
-            if Susano and Susano.DrawRoundedRect then
-                Susano.DrawRoundedRect(ix, iy, iconBoxSize, iconBoxSize, 7.0, 0.30, 0.30, 0.34, 0.90 * a, 1.0)
-            end
-            drawBellIcon(ix + iconBoxSize * 0.5, iy + iconBoxSize * 0.5, a)
-
-            -- Title & message text
-            local tx = ix + iconBoxSize + 12
-            if n.desc ~= "" then
-                Menu.DrawText(tx + 1, ny + 10, n.title, titleSize, 0.0, 0.0, 0.0, 0.65 * a, smallFont, true)
-                Menu.DrawText(tx,     ny + 9,  n.title, titleSize, 0.98, 0.98, 0.98, a, smallFont, true)
-                Menu.DrawText(tx,     ny + 28, n.desc,  descSize,  0.74, 0.74, 0.78, a, uiFont, true)
-            else
-                Menu.DrawText(tx + 1, ny + (cardH - titleSize) * 0.5,     n.title, titleSize, 0.0, 0.0, 0.0, 0.65 * a, smallFont, true)
-                Menu.DrawText(tx,     ny + (cardH - titleSize) * 0.5 - 1, n.title, titleSize, 0.98, 0.98, 0.98, a, smallFont, true)
-            end
-
-            stackOffset = stackOffset + cardH + gap
-            idx = idx + 1
-        end
-    end
-end
-
 function Menu.Render()
     if Menu.TopLevelTabs and (not Menu.Categories or Menu._usingDefaultCategories) then
         Menu.UpdateCategoriesFromTopTab()
@@ -1866,10 +1683,6 @@ function Menu.Render()
         Menu.DrawKeySelector(Menu.KeySelectorAlpha)
     end
 
-    if Menu.Notifications and #Menu.Notifications > 0 then
-        Menu.DrawNotifications(dt)
-    end
-
     if Menu.OnRender then
         local success, err = pcall(Menu.OnRender)
         if not success then
@@ -1880,14 +1693,10 @@ function Menu.Render()
         Susano.SubmitFrame()
     end
 
-    local anyActive = Menu.Visible or Menu.ShowKeybinds or Menu.LoadingBarAlpha > 0 or Menu.KeySelectorAlpha > 0 or Menu.InputOpen or (Menu.Notifications and #Menu.Notifications > 0)
-    if anyActive then
-        Menu._hadActiveFrame = true
-    elseif Menu._hadActiveFrame then
+    if not Menu.Visible and not Menu.ShowKeybinds and Menu.LoadingBarAlpha <= 0 and Menu.KeySelectorAlpha <= 0 then
         if Susano.ResetFrame then
             Susano.ResetFrame()
         end
-        Menu._hadActiveFrame = false
     end
 end
 
@@ -2475,9 +2284,6 @@ CreateThread(function()
             Menu.IsLoading = false
             Menu.LoadingComplete = true
             Menu.SelectingKey = true
-            if Menu.Notify then
-                Menu.Notify("info", "AMIWA", "UI Ready", 3500)
-            end
             break
         end
 
