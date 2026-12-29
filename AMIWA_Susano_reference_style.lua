@@ -61,9 +61,9 @@ Menu.Categories = {
     } },
     { name = "Settings",      hasTabs = true, tabs = {
         { name = "General", items = {
-            { name = "Menu Position",       type = "selector", options = { "Left", "Right" }, selected = 1 },
+            { name = "Menu Position",       type = "selector", options = { "Left", "Right" }, selected = 2 },
             { name = "Vertical Position",   type = "selector", options = { "Auto", "Top", "Middle", "Bottom" }, selected = 1 },
-            { name = "Scroll Bar Position", type = "selector", options = { "Right", "Left" }, selected = 1 },
+            { name = "Scroll Bar Position", type = "selector", options = { "Right", "Left" }, selected = 2 },
             { name = "Menu Size",           type = "slider",   value = 100, min = 80, max = 150, step = 5 },
             { name = "Smooth Menu",         type = "slider",   value = 24,  min = 5,  max = 50,  step = 1 },
             { name = "Gradient",            type = "selector", options = { "1", "2" }, selected = 1 },
@@ -164,8 +164,8 @@ end
 Menu.Position = {
     x = 60,
     y = 54,
-    width = 360,
-    itemHeight = 30,
+    width = 380,
+    itemHeight = 31,
     mainMenuHeight = 26,
     headerHeight = 104,
     footerHeight = 26,
@@ -179,8 +179,8 @@ Menu.Position = {
     scrollbarPadding = 7,
     headerRadius = 0
 }
-Menu.Scale = 1.0
-Menu.MenuSide = "Left"
+Menu.Scale = 1.05
+Menu.MenuSide = "Right"
 Menu.VerticalPos = "Auto"
 
 function Menu.GetScreenSize()
@@ -2295,6 +2295,9 @@ CreateThread(function()
 end)
 
 CreateThread(function()
+    -- Apply the requested right-side layout once, after all layout helpers exist.
+    Menu.ApplyMenuSide("Right")
+
     while true do
         Menu.Render()
 
