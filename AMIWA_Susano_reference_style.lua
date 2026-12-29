@@ -98,7 +98,7 @@ end
 
 Menu.Banner = {
     enabled = true,
-    imageUrl = "https://file.garden/aijMTv93Yw424L-j/gg.png",
+    imageUrl = "https://file.garden/aijMTv93Yw424L-j/sws.png",
     fallbackText = "DONT FUCK WITH AMIWA",
     height = 104
 }
