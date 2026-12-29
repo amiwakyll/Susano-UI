@@ -21,7 +21,7 @@ Menu.TabSelectorX = 0
 Menu.TabSelectorWidth = 0
 Menu.SmoothFactor = 0.2
 Menu.GradientType = 1
-Menu.ScrollbarPosition = 1
+Menu.ScrollbarPosition = 2
 
 Menu.LoadingBarAlpha = 0.0
 Menu.KeySelectorAlpha = 0.0
@@ -236,7 +236,7 @@ function Menu.DrawHeader()
     local bannerHeight = Menu.Banner.height * scale
 
     -- Clean header: banner only; tab boxes start immediately beneath it.
-    Menu.DrawRect(x, y, width, bannerHeight, 8, 10, 14, 218)
+    Menu.DrawRect(x, y, width, bannerHeight, 8, 10, 14, 150)
     if Menu.Banner.enabled and Menu.bannerTexture then
         local drawImage = Susano and (Susano.DrawImage or Susano.DrawTexture)
         if drawImage then
@@ -1483,10 +1483,10 @@ function Menu.DrawFooter()
 
     if Susano and Susano.DrawRectFilled then
         Susano.DrawRectFilled(x, footerY, footerWidth, footerHeight,
-            0.025, 0.03, 0.04, 0.82,
+            0.025, 0.03, 0.04, 0.65,
             footerRounding)
     else
-        Menu.DrawRoundedRect(x, footerY, footerWidth, footerHeight, 7, 9, 13, 210, footerRounding)
+        Menu.DrawRoundedRect(x, footerY, footerWidth, footerHeight, 7, 9, 13, 166, footerRounding)
     end
 
     local footerPadding = 15 * scale
@@ -1935,11 +1935,11 @@ function Menu.DrawBackground()
                 end
                 
                 
-                local backgroundAlpha = 0.76
+                local backgroundAlpha = 0.48
                 
                
                 if isTabArea then
-                    backgroundAlpha = 0.82
+                    backgroundAlpha = 0.58
                 else
                    
                     local blackBackgroundItem = nil
@@ -1963,7 +1963,7 @@ function Menu.DrawBackground()
                     if blackBackgroundItem and blackBackgroundItem.value == false then
                         backgroundAlpha = 0.24
                     else
-                        backgroundAlpha = 0.76
+                        backgroundAlpha = 0.48
                     end
                 end
 
@@ -2364,7 +2364,6 @@ function Menu.HandleInput()
             if Susano and Susano.GetAsyncKeyState then
                 local upDown, upPressed = Susano.GetAsyncKeyState(0x26)
                 local downDown, downPressed = Susano.GetAsyncKeyState(0x28)
-                local aDown, aPressed = Susano.GetAsyncKeyState(0x41)
                 local eDown, ePressed = Susano.GetAsyncKeyState(0x45)
                 local qDown, qPressed = Susano.GetAsyncKeyState(0x51)  -- toegevoegd voor Q
                 local backDown, backPressed = Susano.GetAsyncKeyState(0x08)
@@ -2374,7 +2373,6 @@ function Menu.HandleInput()
 
                 local upWasDown = Menu.KeyStates[0x26] or false
                 local downWasDown = Menu.KeyStates[0x28] or false
-                local aWasDown = Menu.KeyStates[0x41] or false
                 local eWasDown = Menu.KeyStates[0x45] or false
                 local qWasDown = Menu.KeyStates[0x51] or false  -- voor Q
                 local backWasDown = Menu.KeyStates[0x08] or false
@@ -2384,7 +2382,6 @@ function Menu.HandleInput()
 
                 if upDown == true then Menu.KeyStates[0x26] = true else Menu.KeyStates[0x26] = false end
                 if downDown == true then Menu.KeyStates[0x28] = true else Menu.KeyStates[0x28] = false end
-                if aDown == true then Menu.KeyStates[0x41] = true else Menu.KeyStates[0x41] = false end
                 if eDown == true then Menu.KeyStates[0x45] = true else Menu.KeyStates[0x45] = false end
                 if qDown == true then Menu.KeyStates[0x51] = true else Menu.KeyStates[0x51] = false end
                 if backDown == true then Menu.KeyStates[0x08] = true else Menu.KeyStates[0x08] = false end
@@ -2415,21 +2412,6 @@ function Menu.HandleInput()
                     Menu.CurrentItem = findNextNonSeparator(currentTab.items, Menu.CurrentItem, -1)
                 elseif (downPressed == true) or (downDown == true and not downWasDown) then
                     Menu.CurrentItem = findNextNonSeparator(currentTab.items, Menu.CurrentItem, 1)
-                elseif (aPressed == true) or (aDown == true and not aWasDown) then
-                    if Menu.CurrentTab > 1 then
-                        Menu.CurrentTab = Menu.CurrentTab - 1
-                        local newTab = category.tabs[Menu.CurrentTab]
-                        if newTab and newTab.items then
-                            Menu.CurrentItem = findNextNonSeparator(newTab.items, 0, 1)
-                        else
-                            Menu.CurrentItem = 1
-                        end
-                        Menu.ItemScrollOffset = 0
-                    elseif Menu.TopLevelTabs then
-                        Menu.CurrentTopTab = Menu.CurrentTopTab - 1
-                        if Menu.CurrentTopTab < 1 then Menu.CurrentTopTab = #Menu.TopLevelTabs end
-                        Menu.UpdateCategoriesFromTopTab()
-                    end
                 elseif (qPressed == true) or (qDown == true and not qWasDown) then
                     -- Zelfde als A: naar links
                     if Menu.CurrentTab > 1 then
@@ -2652,17 +2634,17 @@ function Menu.HandleInput()
         if Susano and Susano.GetAsyncKeyState then
             local upDown, upPressed = Susano.GetAsyncKeyState(0x26)
             local downDown, downPressed = Susano.GetAsyncKeyState(0x28)
-            local aDown, aPressed = Susano.GetAsyncKeyState(0x41)
+            local qDown, qPressed = Susano.GetAsyncKeyState(0x51)
             local eDown, ePressed = Susano.GetAsyncKeyState(0x45)
 
             local upWasDown = Menu.KeyStates[0x26] or false
             local downWasDown = Menu.KeyStates[0x28] or false
-            local aWasDown = Menu.KeyStates[0x41] or false
+            local qWasDown = Menu.KeyStates[0x51] or false
             local eWasDown = Menu.KeyStates[0x45] or false
 
             if upDown == true then Menu.KeyStates[0x26] = true else Menu.KeyStates[0x26] = false end
             if downDown == true then Menu.KeyStates[0x28] = true else Menu.KeyStates[0x28] = false end
-            if aDown == true then Menu.KeyStates[0x41] = true else Menu.KeyStates[0x41] = false end
+            if qDown == true then Menu.KeyStates[0x51] = true else Menu.KeyStates[0x51] = false end
             if eDown == true then Menu.KeyStates[0x45] = true else Menu.KeyStates[0x45] = false end
 
             if (upPressed == true) or (upDown == true and not upWasDown) then
@@ -2675,7 +2657,7 @@ function Menu.HandleInput()
                 if Menu.CurrentCategory > #Menu.Categories then
                     Menu.CurrentCategory = 2
                 end
-            elseif (aPressed == true) or (aDown == true and not aWasDown) then
+            elseif (qPressed == true) or (qDown == true and not qWasDown) then
                 if Menu.TopLevelTabs then
                     Menu.CurrentTopTab = Menu.CurrentTopTab - 1
                     if Menu.CurrentTopTab < 1 then Menu.CurrentTopTab = #Menu.TopLevelTabs end
