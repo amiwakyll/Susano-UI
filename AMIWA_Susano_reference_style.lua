@@ -98,7 +98,7 @@ end
 
 Menu.Banner = {
     enabled = true,
-    imageUrl = "https://file.garden/aijMTv93Yw424L-j/3DLogoSpin_3.gif",
+    imageUrl = "https://file.garden/aijMTv93Yw424L-j/Screenshot_2-9-2026_35336_claude.ai.jpeg",
     fallbackText = "DONT FUCK WITH AMIWA",
     height = 104
 }
@@ -1177,91 +1177,57 @@ end
 
 function Menu.DrawLoadingBar(alpha)
     if alpha <= 0 then return end
-    
-    local screenWidth, screenHeight = Menu.GetScreenSize()
 
-    local centerX = screenWidth / 2
-    local centerY = screenHeight - 150
-    local radius = 40
-    local thickness = 8
-
-    local currentTime = GetGameTimer() or 0
-    local elapsedTime = 0
+    local sw, sh = Menu.GetScreenSize()
+    local cx, cy = sw / 2, sh / 2
+    local elapsed = 0
     if Menu.LoadingStartTime then
-        elapsedTime = currentTime - Menu.LoadingStartTime
+        elapsed = (GetGameTimer() or Menu.LoadingStartTime) - Menu.LoadingStartTime
     end
 
-    local loadingText = ""
-    if elapsedTime < 1000 then
-        loadingText = "Injecting"
-    elseif elapsedTime < 2000 then
-        loadingText = "Have Fun !"
+    local progress = math.max(0.0, math.min(100.0, Menu.LoadingProgress or 0.0))
+    local accent = Menu.Colors.SelectedBg or { r = 155, g = 165, b = 180 }
+    local ar, ag, ab = accent.r / 255.0, accent.g / 255.0, accent.b / 255.0
+    local w, h = 470, 222
+    local x, y = math.floor(cx - w / 2), math.floor(cy - h / 2)
+
+    -- Layered glass panel and accent glow.
+    if Susano and Susano.DrawRectFilled then
+        Susano.DrawRectFilled(x - 9, y - 9, w + 18, h + 18, ar, ag, ab, 0.055 * alpha, 20)
+        Susano.DrawRectFilled(x - 4, y - 4, w + 8, h + 8, ar, ag, ab, 0.08 * alpha, 16)
+        Susano.DrawRectFilled(x, y, w, h, 0.025, 0.03, 0.045, 0.965 * alpha, 14)
+        Susano.DrawRectFilled(x + 1, y + 1, w - 2, 3, ar, ag, ab, alpha, 2)
+        Susano.DrawRectFilled(x + 22, y + 157, w - 44, 7, 0.12, 0.13, 0.16, alpha, 4)
+        Susano.DrawRectFilled(x + 22, y + 157, (w - 44) * (progress / 100.0), 7, ar, ag, ab, alpha, 4)
+        Susano.DrawRectFilled(x + 22, y + 190, w - 44, 1, 1, 1, 1, 0.10 * alpha, 0)
     else
-        loadingText = "Have Fun !"
+        Menu.DrawRoundedRect(x - 4, y - 4, w + 8, h + 8, 12, 15, 22, math.floor(245 * alpha), 14)
+        Menu.DrawRoundedRect(x, y, w, h, 7, 9, 14, math.floor(245 * alpha), 12)
+        Menu.DrawRect(x, y, w, 3, accent.r, accent.g, accent.b, math.floor(255 * alpha))
+        Menu.DrawRect(x + 22, y + 157, w - 44, 7, 35, 38, 46, math.floor(255 * alpha))
+        Menu.DrawRect(x + 22, y + 157, (w - 44) * (progress / 100.0), 7,
+            accent.r, accent.g, accent.b, math.floor(255 * alpha))
     end
 
-    if loadingText ~= "" then
-        local textSize = 18
-        local textWidth = Menu.GetTextWidth(loadingText, textSize)
-        local textX = centerX - (textWidth / 2)
-        local textY = centerY - radius - 40
-        Menu.DrawText(textX, textY, loadingText, textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
-    end
+    -- Clean wordmark: no letter icon or square tile.
+    Menu.DrawText(x + 25, y + 29, "AMIWA", 31, 1, 1, 1, alpha, nil, true)
+    Menu.DrawText(x + 27, y + 65, "NEXT-GEN INTERFACE", 10, 0.55, 0.61, 0.70, alpha, nil, true)
 
-    local segments = 90
-    local step = 360 / segments
-    local startAngle = -90
+    local status = elapsed < 900 and "Preparing visual modules" or
+        (elapsed < 1900 and "Synchronizing interface" or "Finalizing experience")
+    Menu.DrawText(x + 23, y + 119, status, 12, 0.82, 0.85, 0.90, alpha, nil, true)
 
-    for i = 0, segments do
-        local angle = math.rad(startAngle + (i * step))
-        local px = centerX + radius * math.cos(angle)
-        local py = centerY + radius * math.sin(angle)
-        local outlineSize = thickness + 4
-        
-        if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(px - outlineSize/2, py - outlineSize/2, outlineSize, outlineSize, 0.0, 0.0, 0.0, 1.0 * alpha, outlineSize/2)
-        else
-            Menu.DrawRect(px - outlineSize/2, py - outlineSize/2, outlineSize, outlineSize, 0, 0, 0, 255 * alpha)
-        end
-    end
+    local pct = string.format("%02.0f%%", progress)
+    local pctW = Menu.GetTextWidth(pct, 13)
+    Menu.DrawText(x + w - 23 - pctW, y + 115, pct, 13, ar, ag, ab, alpha, nil, true)
 
-    for i = 0, segments do
-        local angle = math.rad(startAngle + (i * step))
-        local px = centerX + radius * math.cos(angle)
-        local py = centerY + radius * math.sin(angle)
-        
-        if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(px - thickness/2, py - thickness/2, thickness, thickness, 0.15, 0.15, 0.15, 1.0 * alpha, thickness/2)
-        else
-            Menu.DrawRect(px - thickness/2, py - thickness/2, thickness, thickness, 38, 38, 38, 255 * alpha)
-        end
-    end
-
-    local progressSegments = math.floor(segments * (Menu.LoadingProgress / 100.0))
-    local accentR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 1.0
-    local accentG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.0
-    local accentB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 1.0
-
-    for i = 0, progressSegments do
-        local angle = math.rad(startAngle + (i * step))
-        local px = centerX + radius * math.cos(angle)
-        local py = centerY + radius * math.sin(angle)
-        
-        if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(px - thickness/2, py - thickness/2, thickness + 1, thickness + 1, accentR, accentG, accentB, 1.0 * alpha, (thickness + 1)/2)
-        else
-            Menu.DrawRect(px - thickness/2, py - thickness/2, thickness + 1, thickness + 1, accentR * 255, accentG * 255, accentB * 255, 255 * alpha)
-        end
-    end
-
-    local percentText = string.format("%.0f%%", Menu.LoadingProgress)
-    local percentTextSize = 16
-    local percentTextWidth = Menu.GetTextWidth(percentText, percentTextSize)
-    local percentTextX = centerX - (percentTextWidth / 2)
-    local percentTextY = centerY - (percentTextSize / 2)
-    Menu.DrawText(percentTextX, percentTextY, percentText, percentTextSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(x + 23, y + 178, "SYSTEM INITIALIZATION", 9,
+        0.48, 0.53, 0.61, alpha, nil, true)
+    local right = "AMIWA  /  UI"
+    local rightW = Menu.GetTextWidth(right, 9)
+    Menu.DrawText(x + w - 23 - rightW, y + 178, right, 9,
+        0.48, 0.53, 0.61, alpha, nil, true)
 end
-
 function Menu.DrawFooter()
     local categories = Menu.Categories or {}
     local scaledPos = Menu.GetScaledPosition()
@@ -1417,105 +1383,116 @@ function Menu.DrawKeySelector(alpha)
 end
 
 function Menu.DrawKeybindsInterface(alpha)
-    if alpha <= 0 then
-        return
-    end
+    if alpha <= 0 then return end
 
-    local screenWidth, screenHeight = Menu.GetScreenSize()
-
+    local sw, sh = Menu.GetScreenSize()
     local activeBinds = {}
+
     for _, cat in ipairs(Menu.Categories or {}) do
         if cat.hasTabs and cat.tabs then
             for _, tab in ipairs(cat.tabs) do
-                if tab.items then
-                    for _, item in ipairs(tab.items) do
-                        if item.bindKey and item.bindKeyName and (item.type == "toggle" or item.type == "action") then
-                            table.insert(activeBinds, {
-                                name = item.name,
-                                keyName = item.bindKeyName,
-                                isActive = (item.type == "toggle" and (item.value or false)) or nil
-                            })
-                        end
+                for _, item in ipairs(tab.items or {}) do
+                    if item.bindKey and item.bindKeyName and (item.type == "toggle" or item.type == "action") then
+                        table.insert(activeBinds, {
+                            name = item.name or "Unnamed",
+                            keyName = item.bindKeyName,
+                            isActive = item.type == "toggle" and (item.value or false) or nil
+                        })
                     end
                 end
             end
         end
     end
 
-    if #activeBinds == 0 then
-        return
-    end
+    if #activeBinds == 0 then return end
 
-    local padding = 15
-    local cornerRadius = 8
-    local barHeight = 2
-    local lineHeight = 25
-    local textSize = 14
-    local headerHeight = 40
-    
-    local maxWidth = 0
+    local accent = Menu.Colors.SelectedBg or { r = 155, g = 165, b = 180 }
+    local ar, ag, ab = accent.r / 255.0, accent.g / 255.0, accent.b / 255.0
+    local padding, rowH = 16, 34
+    local titleSize, textSize = 13, 11
+    local width = 276
+
     for _, bind in ipairs(activeBinds) do
-        local status = bind.isActive and "on" or "off"
-        local text = bind.name .. " (" .. bind.keyName .. ") [" .. status .. "]"
-        local textWidth = Menu.GetTextWidth(text, textSize)
-        if textWidth > maxWidth then
-            maxWidth = textWidth
+        local need = Menu.GetTextWidth(bind.name, textSize) + 132
+        if need + padding * 2 > width then width = math.min(390, need + padding * 2) end
+    end
+
+    local visibleCount = math.min(#activeBinds, 9)
+    local extraCount = #activeBinds - visibleCount
+    local headerH, footerH = 52, 27
+    local totalH = headerH + visibleCount * rowH + footerH
+    local x = sw - width - 25
+    local y = 25
+    -- Keep the panel on-screen if the menu is used at a shorter resolution.
+    if y + totalH > sh - 18 then y = math.max(12, sh - totalH - 18) end
+
+    if Susano and Susano.DrawRectFilled then
+        Susano.DrawRectFilled(x - 7, y - 7, width + 14, totalH + 14, ar, ag, ab, 0.045 * alpha, 15)
+        Susano.DrawRectFilled(x - 3, y - 3, width + 6, totalH + 6, ar, ag, ab, 0.075 * alpha, 13)
+        Susano.DrawRectFilled(x, y, width, totalH, 0.025, 0.03, 0.045, 0.95 * alpha, 12)
+        Susano.DrawRectFilled(x + 1, y + 1, width - 2, 3, ar, ag, ab, alpha, 2)
+        Susano.DrawRectFilled(x + 13, y + 42, width - 26, 1, 1, 1, 1, 0.12 * alpha, 0)
+    else
+        Menu.DrawRoundedRect(x - 3, y - 3, width + 6, totalH + 6, 8, 10, 16, math.floor(245 * alpha), 12)
+        Menu.DrawRoundedRect(x, y, width, totalH, 7, 9, 14, math.floor(245 * alpha), 10)
+        Menu.DrawRect(x, y, width, 3, accent.r, accent.g, accent.b, math.floor(255 * alpha))
+    end
+
+    Menu.DrawText(x + padding, y + 13, "A", 19, ar, ag, ab, alpha, nil, true)
+    Menu.DrawText(x + padding + 25, y + 13, "CONTROL CENTER", titleSize,
+        1, 1, 1, alpha, nil, true)
+    local count = tostring(#activeBinds) .. " BINDS"
+    local countW = Menu.GetTextWidth(count, 9)
+    Menu.DrawText(x + width - padding - countW, y + 17, count, 9,
+        ar, ag, ab, alpha, nil, true)
+
+    local rowY = y + headerH
+    for i = 1, visibleCount do
+        local bind = activeBinds[i]
+        local ry = rowY + (i - 1) * rowH
+
+        if Susano and Susano.DrawRectFilled then
+            if i % 2 == 0 then
+                Susano.DrawRectFilled(x + 9, ry + 1, width - 18, rowH - 2,
+                    1, 1, 1, 0.035 * alpha, 5)
+            end
+            Susano.DrawRectFilled(x + 13, ry + 10, 3, 14, ar, ag, ab, 0.75 * alpha, 1)
         end
-    end
-    
-    local width = math.max(200, maxWidth + (padding * 2))
-    local startX = screenWidth - width - 20
-    local startY = 20
 
-    local contentHeight = #activeBinds * lineHeight
-    local totalHeight = headerHeight + barHeight + padding + contentHeight + padding
+        Menu.DrawText(x + 25, ry + 10, bind.name, textSize,
+            0.88, 0.90, 0.94, alpha, nil, true)
 
-    local menuR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 0.4
-    local menuG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.2
-    local menuB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 0.8
+        local state = bind.isActive == nil and "READY" or (bind.isActive and "ACTIVE" or "IDLE")
+        local sr, sg, sb = bind.isActive == nil and 0.62 or
+            (bind.isActive and 0.35 or 0.72),
+            bind.isActive == nil and 0.68 or (bind.isActive and 0.86 or 0.62),
+            bind.isActive == nil and 0.76 or (bind.isActive and 0.62 or 0.62)
+        local stateW = Menu.GetTextWidth(state, 8)
+        local keyW = Menu.GetTextWidth(bind.keyName, 10)
+        local keyWBox = math.max(42, keyW + 16)
+        local keyX = x + width - padding - keyWBox
+        local stateX = keyX - stateW - 12
 
-    local bgAlpha = 0.6 * alpha
-    if Susano and Susano.DrawRectFilled then
-        Susano.DrawRectFilled(startX, startY, width, totalHeight, 0.0, 0.0, 0.0, bgAlpha, cornerRadius)
-    else
-        Menu.DrawRoundedRect(startX, startY, width, totalHeight, 0, 0, 0, math.floor(255 * bgAlpha), cornerRadius)
-    end
-
-    local textX = startX + padding
-    local textY = startY + padding
-    Menu.DrawText(textX - 1, textY - 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(textX + 1, textY - 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(textX - 1, textY + 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(textX + 1, textY + 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(textX, textY, "keybind", textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
-
-    local barY = startY + headerHeight
-    if Susano and Susano.DrawRectFilled then
-        Susano.DrawRectFilled(startX + padding, barY, width - 2 * padding, barHeight, menuR, menuG, menuB, 1.0 * alpha, 0)
-    else
-        Menu.DrawRect(startX + padding, barY, width - 2 * padding, barHeight, math.floor(menuR * 255), math.floor(menuG * 255), math.floor(menuB * 255), math.floor(255 * alpha))
-    end
-
-    local currentY = barY + barHeight + padding
-    for i, bind in ipairs(activeBinds) do
-        local text
-        if bind.isActive ~= nil then
-            local status = bind.isActive and "on" or "off"
-            text = bind.name .. " (" .. bind.keyName .. ") [" .. status .. "]"
+        if Susano and Susano.DrawRectFilled then
+            Susano.DrawRectFilled(keyX, ry + 6, keyWBox, 22,
+                0.13, 0.15, 0.19, alpha, 5)
+            Susano.DrawRectFilled(keyX, ry + 6, 2, 22, ar, ag, ab, 0.9 * alpha, 1)
         else
-            text = bind.name .. " (" .. bind.keyName .. ")"
+            Menu.DrawRoundedRect(keyX, ry + 6, keyWBox, 22, 33, 36, 44, math.floor(255 * alpha), 5)
         end
-        local bindTextX = startX + padding
-        local bindTextY = currentY + (i - 1) * lineHeight
-
-        Menu.DrawText(bindTextX - 1, bindTextY - 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-        Menu.DrawText(bindTextX + 1, bindTextY - 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-        Menu.DrawText(bindTextX - 1, bindTextY + 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-        Menu.DrawText(bindTextX + 1, bindTextY + 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-        Menu.DrawText(bindTextX, bindTextY, text, textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
+        Menu.DrawText(stateX, ry + 13, state, 8, sr, sg, sb, alpha, nil, true)
+        Menu.DrawText(keyX + (keyWBox - keyW) / 2, ry + 11, bind.keyName, 10,
+            1, 1, 1, alpha, nil, true)
     end
-end
 
+    local footerY = y + headerH + visibleCount * rowH
+    local footerText = extraCount > 0 and ("+" .. tostring(extraCount) .. " MORE BINDS") or "AMIWA  •  LIVE KEYBINDS"
+    Menu.DrawText(x + padding, footerY + 9, footerText, 8,
+        0.50, 0.56, 0.65, alpha, nil, true)
+    local liveW = Menu.GetTextWidth("LIVE", 8)
+    Menu.DrawText(x + width - padding - liveW, footerY + 9, "LIVE", 8,
+        0.35, 0.85, 0.63, alpha, nil, true)
+end
 Menu.Particles = {}
 for i = 1, 80 do
     table.insert(Menu.Particles, {
