@@ -126,45 +126,22 @@ function Menu.LoadBannerTexture(url)
 end
 
 Menu.Colors = {
-    HeaderPink = { r = 145, g = 145, b = 145 },
-    SelectedBg = { r = 145, g = 145, b = 145 },
+    HeaderPink = { r = 155, g = 165, b = 180 },
+    SelectedBg = { r = 155, g = 165, b = 180 },
     TextWhite = { r = 255, g = 255, b = 255 },
     BackgroundDark = { r = 0, g = 0, b = 0 },
     FooterBlack = { r = 0, g = 0, b = 0 }
 }
 
-Menu.CurrentTheme = "Gray"
+Menu.CurrentTheme = "Grxy"
 
 function Menu.ApplyTheme(themeName)
-    if not themeName or type(themeName) ~= "string" then
-        themeName = "Purple"
-    end
-    
+    local themeLower = string.lower(tostring(themeName or "Grxy"))
+    Menu.CurrentTheme = "Grxy"
 
-    local themeLower = string.lower(themeName)
-    Menu.CurrentTheme = themeName
-    
-    if themeLower == "red" then
-        Menu.Colors.HeaderPink = { r = 255, g = 0, b = 0 }
-        Menu.Colors.SelectedBg = { r = 255, g = 0, b = 0 }
-        Menu.CurrentTheme = "Red"
-    elseif themeLower == "purple" then
-        Menu.Colors.HeaderPink = { r = 148, g = 0, b = 211 }
-        Menu.Colors.SelectedBg = { r = 148, g = 0, b = 211 }
-        Menu.CurrentTheme = "Purple"
-    elseif themeLower == "gray" then
-        Menu.Colors.HeaderPink = { r = 145, g = 145, b = 145 }
-        Menu.Colors.SelectedBg = { r = 145, g = 145, b = 145 }
-        Menu.CurrentTheme = "Gray"
-    elseif themeLower == "pink" then
-        Menu.Colors.HeaderPink = { r = 255, g = 20, b = 147 }
-        Menu.Colors.SelectedBg = { r = 255, g = 20, b = 147 }
-        Menu.CurrentTheme = "pink"
-    else
-        Menu.Colors.HeaderPink = { r = 148, g = 0, b = 211 }
-        Menu.Colors.SelectedBg = { r = 148, g = 0, b = 211 }
-        Menu.CurrentTheme = "Purple"
-    end
+    -- Grxy steel-grey palette (no red/pink/purple accents).
+    Menu.Colors.HeaderPink = { r = 155, g = 165, b = 180 }
+    Menu.Colors.SelectedBg = { r = 155, g = 165, b = 180 }
 
     if Menu.Banner.enabled and Menu.Banner.imageUrl then
         Menu.LoadBannerTexture(Menu.Banner.imageUrl)
@@ -260,7 +237,7 @@ function Menu.DrawHeader()
     local stripHeight = Menu.BrandStripHeight * scale
 
     -- Draw the supplied AMIWA logo as the banner background.
-    Menu.DrawRect(x, y, width, bannerHeight, 0, 0, 0, 255)
+    Menu.DrawRect(x, y, width, bannerHeight, 8, 10, 14, 218)
     if Menu.Banner.enabled and Menu.bannerTexture then
         local drawImage = Susano and (Susano.DrawImage or Susano.DrawTexture)
         if drawImage then
@@ -270,8 +247,8 @@ function Menu.DrawHeader()
     -- No hardcoded title here: show only the supplied banner/logo image.
 
     local stripY = y + bannerHeight
-    Menu.DrawRect(x, stripY, width, stripHeight, 12, 12, 12, 255)
-    Menu.DrawRect(x, stripY, width, 1 * scale, 48, 48, 48, 255)
+    Menu.DrawRect(x, stripY, width, stripHeight, 12, 14, 18, 215)
+    Menu.DrawRect(x, stripY, width, 1 * scale, 145, 155, 170, 130)
     local label = "AMIWA MENU"
     local labelSize = 12
     local labelWidth = (Susano and Susano.GetTextWidth and Susano.GetTextWidth(label, labelSize * scale)) or (#label * 7 * scale)
@@ -698,7 +675,7 @@ function Menu.DrawItem(x, itemY, width, itemHeight, item, isSelected)
             circleX = toggleX + 2
         end
 
-        local isGrayTheme = (Menu.CurrentTheme == "Gray")
+        local isGrayTheme = (Menu.CurrentTheme == "Grxy")
         local circleR, circleG, circleB
         if isGrayTheme then
             circleR = 1.0
@@ -818,7 +795,7 @@ function Menu.DrawItem(x, itemY, width, itemHeight, item, isSelected)
             circleX = toggleX + 2
         end
 
-        local isGrayTheme = (Menu.CurrentTheme == "Gray")
+        local isGrayTheme = (Menu.CurrentTheme == "Grxy")
         local circleR, circleG, circleB
         if isGrayTheme then
             circleR = 1.0
@@ -1513,10 +1490,10 @@ function Menu.DrawFooter()
 
     if Susano and Susano.DrawRectFilled then
         Susano.DrawRectFilled(x, footerY, footerWidth, footerHeight,
-            0.0, 0.0, 0.0, 1.0,
+            0.025, 0.03, 0.04, 0.82,
             footerRounding)
     else
-        Menu.DrawRoundedRect(x, footerY, footerWidth, footerHeight, 0, 0, 0, 255, footerRounding)
+        Menu.DrawRoundedRect(x, footerY, footerWidth, footerHeight, 7, 9, 13, 210, footerRounding)
     end
 
     local footerPadding = 15 * scale
@@ -1851,6 +1828,15 @@ function Menu.DrawBackground()
     local r = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) or 148
     local g = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) or 0
     local b = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) or 211
+
+    -- Layered shadow + metallic bevel create a subtle 3D/glass panel effect.
+    local panelHeight = fullHeight
+    Menu.DrawRect(x + 7, y + 8, width, panelHeight, 0, 0, 0, 105)
+    Menu.DrawRect(x + 4, y + 5, width, panelHeight, 0, 0, 0, 85)
+    Menu.DrawRect(x - 1, y - 1, width + 2, panelHeight + 2, 105, 115, 130, 150)
+    Menu.DrawRect(x, y, width, panelHeight, 17, 20, 26, 185)
+    Menu.DrawRect(x, y, width, 1, 205, 215, 230, 115)
+    Menu.DrawRect(x, y, 1, panelHeight, 205, 215, 230, 95)
     
     local startY = scaledPos.y
     local scale = Menu.Scale or 1.0
@@ -1959,11 +1945,11 @@ function Menu.DrawBackground()
                 end
                 
                 
-                local backgroundAlpha = 1.0
+                local backgroundAlpha = 0.76
                 
                
                 if isTabArea then
-                    backgroundAlpha = 1.0
+                    backgroundAlpha = 0.82
                 else
                    
                     local blackBackgroundItem = nil
@@ -1985,9 +1971,9 @@ function Menu.DrawBackground()
                     end
                     
                     if blackBackgroundItem and blackBackgroundItem.value == false then
-                        backgroundAlpha = 0.2
+                        backgroundAlpha = 0.24
                     else
-                        backgroundAlpha = 1.0
+                        backgroundAlpha = 0.76
                     end
                 end
 
@@ -2360,53 +2346,23 @@ function Menu.HandleInput()
     end
 
     if Menu.EditorMode then
-        local moveSpeed = 8.0
+        -- Menu placement is controlled only with Q and E while Editor Mode is on.
         local screenW = 1920
-        local screenH = 1080
-        if Susano and Susano.GetScreenWidth and Susano.GetScreenHeight then
+        if Susano and Susano.GetScreenWidth then
             screenW = Susano.GetScreenWidth()
-            screenH = Susano.GetScreenHeight()
         end
 
-        if Susano and Susano.GetCursorPos and Susano.GetAsyncKeyState then
-            local cursorPos = Susano.GetCursorPos()
-            local mouseX = 0
-            local mouseY = 0
-            
-            if cursorPos then
-                if type(cursorPos) == "table" then
-                    mouseX = cursorPos[1] or cursorPos.x or 0
-                    mouseY = cursorPos[2] or cursorPos.y or 0
-                else
-                    local xOk, x = pcall(function() return cursorPos.x end)
-                    local yOk, y = pcall(function() return cursorPos.y end)
-                    if xOk and x then mouseX = x end
-                    if yOk and y then mouseY = y end
-                end
-            end
-            
-            local leftMouseDown = false
-            if Susano.GetAsyncKeyState then
-                local lmbDown, lmbPressed = Susano.GetAsyncKeyState(0x01)
-                if lmbDown == true or lmbDown == 1 then
-                    leftMouseDown = true
-                end
-            end
-            
-            if not leftMouseDown and (IsControlPressed or IsDisabledControlPressed) then
-                if IsDisabledControlPressed and IsDisabledControlPressed(0, 24) then
-                    leftMouseDown = true
-                elseif IsControlPressed and IsControlPressed(0, 24) then
-                    leftMouseDown = true
-                end
-            end
-            
-            local menuX = Menu.Position.x
-            local menuY = Menu.Position.y
-            local menuWidth = Menu.Position.width
-            
-            local totalHeight = Menu.Position.headerHeight
-            if Menu.OpenedCategory then
+        local moveSpeed = 8.0
+        if Menu.IsKeyJustPressed(0x51) then -- Q: move left
+            Menu.Position.x = math.max(0, Menu.Position.x - moveSpeed)
+        end
+        if Menu.IsKeyJustPressed(0x45) then -- E: move right
+            Menu.Position.x = math.min(screenW - Menu.Position.width, Menu.Position.x + moveSpeed)
+        end
+        return
+    end
+
+    if Menu.OpenedCategory then
                 local category = Menu.Categories[Menu.OpenedCategory]
                 if category and category.hasTabs and category.tabs then
                     local currentTab = category.tabs[Menu.CurrentTab]
