@@ -2,7 +2,7 @@ local Menu = {}
 Menu.Visible = false
 Menu.CurrentCategory = 2
 Menu.CurrentPage = 1
-Menu.ItemsPerPage = 9
+Menu.ItemsPerPage = 8
 Menu.scrollbarY = nil
 Menu.scrollbarHeight = nil
 Menu.OpenedCategory = nil
@@ -19,7 +19,7 @@ Menu.SelectorY = 0
 Menu.CategorySelectorY = 0
 Menu.TabSelectorX = 0
 Menu.TabSelectorWidth = 0
-Menu.SmoothFactor = 0.2
+Menu.SmoothFactor = 0.24
 Menu.GradientType = 1
 Menu.ScrollbarPosition = 2
 
@@ -46,11 +46,36 @@ Menu.ShowKeybinds = false
 
 
 Menu.CurrentTopTab = 1
+Menu._usingDefaultCategories = true
+Menu.Categories = {
+    { name = "Main Menu" },
+    { name = "Self Options",     hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Online Options",   hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Weapons Options",  hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Emotes Options",   hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Vehicle Options",  hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Teleport Options", hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Manual Bypass AC", hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Server Options",   hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Settings",         hasTabs = true, tabs = {
+        { name = "General", items = {
+            { name = "Menu Position",       type = "selector", options = { "Left", "Right" }, selected = 1 },
+            { name = "Vertical Position",   type = "selector", options = { "Auto", "Top", "Middle", "Bottom" }, selected = 1 },
+            { name = "Scroll Bar Position", type = "selector", options = { "Right", "Left" }, selected = 1 },
+            { name = "Menu Size",           type = "slider",   value = 115, min = 80, max = 150, step = 5 },
+            { name = "Smooth Menu",         type = "slider",   value = 24,  min = 5,  max = 50,  step = 1 },
+            { name = "Gradient",            type = "selector", options = { "1", "2" }, selected = 1 },
+            { name = "Change Menu Keybind", type = "action" },
+        } },
+    } },
+}
+
 function Menu.UpdateCategoriesFromTopTab()
     if not Menu.TopLevelTabs then return end
     local currentTop = Menu.TopLevelTabs[Menu.CurrentTopTab]
     if not currentTop then return end
 
+    Menu._usingDefaultCategories = false
     Menu.Categories = {}
     table.insert(Menu.Categories, { name = currentTop.name })
     for _, cat in ipairs(currentTop.categories) do
@@ -71,57 +96,46 @@ end
 
 Menu.Banner = {
     enabled = true,
-    -- Custom AMIWA logo/banner image
-    imageUrl = "https://www.image2url.com/r2/default/images/1798479284568-a4fc2cc3-da1a-4ea4-a1d9-2ea4a92db48b.gif",
-    height = 112
+    imageUrl = "https://cdn.phototourl.com/anon/2026-12-29-3fe99b26-569f-4797-809e-b93664fbcd5a.png",
+    fallbackText = "DONT FUCK WITH AMIWA",
+    height = 104
 }
 
--- No extra label strip: tabs sit directly beneath the banner.
-Menu.BrandStripHeight = 0
+Menu.BrandStripHeight = 24
+Menu.BrandText = "AMIWA MENU"
 
 Menu.bannerTexture = nil
 Menu.bannerWidth = 0
 Menu.bannerHeight = 0
+Menu._loadingBannerUrl = nil
 
 function Menu.LoadBannerTexture(url)
     if not url or url == "" then return end
     if not Susano or not Susano.HttpGet or not Susano.LoadTextureFromBuffer then return end
+    if Menu._loadingBannerUrl == url and Menu.bannerTexture then return end
+    Menu._loadingBannerUrl = url
 
-    if CreateThread then
-        CreateThread(function()
-            local success, result = pcall(function()
-                local status, body = Susano.HttpGet(url)
-                if status == 200 and body and #body > 0 then
-                    local textureId, width, height = Susano.LoadTextureFromBuffer(body)
-                    if textureId and textureId ~= 0 then
-                        Menu.bannerTexture = textureId
-                        Menu.bannerWidth = width
-                        Menu.bannerHeight = height
-                        return textureId
-                    end
-                end
-                return nil
-            end)
-            if not success then
-            end
-        end)
-    else
-        local success, result = pcall(function()
+    local function fetchBanner()
+        pcall(function()
             local status, body = Susano.HttpGet(url)
-            if status == 200 and body and #body > 0 then
+            if status == 200 and type(body) == "string" and #body > 0 then
                 local textureId, width, height = Susano.LoadTextureFromBuffer(body)
-                if textureId and textureId ~= 0 then
+                if textureId and textureId ~= 0 and width and height and width > 0 and height > 0 then
+                    if Menu.bannerTexture and Susano.ReleaseTexture then
+                        Susano.ReleaseTexture(Menu.bannerTexture)
+                    end
                     Menu.bannerTexture = textureId
                     Menu.bannerWidth = width
                     Menu.bannerHeight = height
-                    print("Banner texture loaded successfully")
-                    return textureId
                 end
             end
-            return nil
         end)
-        if not success then
-        end
+    end
+
+    if CreateThread then
+        CreateThread(fetchBanner)
+    else
+        fetchBanner()
     end
 end
 
@@ -136,10 +150,7 @@ Menu.Colors = {
 Menu.CurrentTheme = "Grxy"
 
 function Menu.ApplyTheme(themeName)
-    local themeLower = string.lower(tostring(themeName or "Grxy"))
     Menu.CurrentTheme = "Grxy"
-
-    -- Grxy steel-grey palette (no red/pink/purple accents).
     Menu.Colors.HeaderPink = { r = 155, g = 165, b = 180 }
     Menu.Colors.SelectedBg = { r = 155, g = 165, b = 180 }
 
@@ -148,102 +159,317 @@ function Menu.ApplyTheme(themeName)
     end
 end
 
--- Load the custom logo immediately on startup (not only after changing themes).
-if Menu.Banner.enabled and Menu.Banner.imageUrl then
-    Menu.LoadBannerTexture(Menu.Banner.imageUrl)
-end
-
 Menu.Position = {
-    x = 25,
+    x = 60,
     y = 54,
-    width = 365,
-    itemHeight = 33,
-    mainMenuHeight = 28,
-    headerHeight = 112,
-    footerHeight = 30,
+    width = 360,
+    itemHeight = 30,
+    mainMenuHeight = 26,
+    headerHeight = 104,
+    footerHeight = 26,
     footerSpacing = 0,
     mainMenuSpacing = 0,
-    footerRadius = 4,
-    itemRadius = 4,
-    scrollbarWidth = 14,
-    scrollbarPadding = 3,
-    headerRadius = 1
+    listPadX = 3,
+    listPadY = 3,
+    footerRadius = 0,
+    itemRadius = 0,
+    scrollbarWidth = 8,
+    scrollbarPadding = 7,
+    headerRadius = 0
 }
-Menu.Scale = 1.0
+Menu.Scale = 1.15
+Menu.MenuSide = "Left"
+Menu.VerticalPos = "Auto"
+
+function Menu.GetScreenSize()
+    if Susano and Susano.GetScreenWidth and Susano.GetScreenHeight then
+        local sw = Susano.GetScreenWidth()
+        local sh = Susano.GetScreenHeight()
+        if sw and sh and sw > 0 and sh > 0 then
+            return sw, sh
+        end
+    end
+    if type(GetActiveScreenResolution) == "function" then
+        local ok, sw, sh = pcall(GetActiveScreenResolution)
+        if ok and sw and sh and sw > 0 and sh > 0 then
+            return sw, sh
+        end
+    end
+    return 1920, 1080
+end
+
+function Menu.ApplyMenuSide(side)
+    local screenW, screenH = Menu.GetScreenSize()
+    local scaledPos = Menu.GetScaledPosition()
+    local margin = 60
+    local sbSpace = scaledPos.scrollbarPadding + scaledPos.scrollbarWidth
+    if side == "Right" then
+        Menu.MenuSide = "Right"
+        if Menu.ScrollbarPosition == 2 then
+            Menu.Position.x = math.max(0, screenW - margin - scaledPos.width - sbSpace)
+        else
+            Menu.Position.x = math.max(0, screenW - margin - scaledPos.width)
+        end
+    else
+        Menu.MenuSide = "Left"
+        if Menu.ScrollbarPosition == 1 then
+            Menu.Position.x = margin + sbSpace
+        else
+            Menu.Position.x = margin
+        end
+    end
+
+    local _, fullHeight = Menu.GetLayoutSegments()
+    local panelH = (fullHeight and fullHeight > 0) and fullHeight or 494
+    local vMode = Menu.VerticalPos or "Auto"
+    if vMode == "Auto" then
+        vMode = (Menu.MenuSide == "Right") and "Middle" or "Top"
+    end
+
+    if vMode == "Middle" then
+        Menu.Position.y = math.max(54, math.floor((screenH - panelH) * 0.48))
+    elseif vMode == "Bottom" then
+        Menu.Position.y = math.max(54, screenH - margin - panelH)
+    else
+        Menu.Position.y = 54
+    end
+
+    Menu.SelectorY = 0
+    Menu.CategorySelectorY = 0
+    Menu.scrollbarY = nil
+    Menu.TabSelectorX = 0
+    Menu.TopTabSelectorX = nil
+end
+
+local function applySelectorSetting(item)
+    if not (item and item.options) then return end
+    local val = item.options[item.selected or 1]
+    if not val then return end
+    if item.name == "Menu Theme" then
+        Menu.ApplyTheme(val)
+    elseif item.name == "Gradient" then
+        Menu.GradientType = tonumber(val) or 1
+    elseif item.name == "Scroll Bar Position" then
+        Menu.ScrollbarPosition = (val == "Left") and 1 or 2
+        Menu.ApplyMenuSide(Menu.MenuSide)
+    elseif item.name == "Menu Position" then
+        Menu.ApplyMenuSide(val)
+    elseif item.name == "Vertical Position" then
+        Menu.VerticalPos = val
+        Menu.ApplyMenuSide(Menu.MenuSide)
+    end
+end
 
 function Menu.GetScaledPosition()
     local scale = Menu.Scale or 1.0
+    local function S(v) return math.floor(v * scale + 0.5) end
     return {
         x = Menu.Position.x,
         y = Menu.Position.y,
-        width = Menu.Position.width * scale,
-        itemHeight = Menu.Position.itemHeight * scale,
-        mainMenuHeight = Menu.Position.mainMenuHeight * scale,
-        headerHeight = Menu.Position.headerHeight * scale,
-        footerHeight = Menu.Position.footerHeight * scale,
-        footerSpacing = Menu.Position.footerSpacing * scale,
-        mainMenuSpacing = Menu.Position.mainMenuSpacing * scale,
+        width = S(Menu.Position.width),
+        itemHeight = S(Menu.Position.itemHeight),
+        mainMenuHeight = S(Menu.Position.mainMenuHeight),
+        headerHeight = S(Menu.Position.headerHeight),
+        footerHeight = S(Menu.Position.footerHeight),
+        footerSpacing = S(Menu.Position.footerSpacing),
+        mainMenuSpacing = S(Menu.Position.mainMenuSpacing),
+        listPadX = math.max(2, S(Menu.Position.listPadX or 3)),
+        listPadY = math.max(2, S(Menu.Position.listPadY or 3)),
         footerRadius = Menu.Position.footerRadius * scale,
         itemRadius = Menu.Position.itemRadius * scale,
-        scrollbarWidth = Menu.Position.scrollbarWidth * scale,
-        scrollbarPadding = Menu.Position.scrollbarPadding * scale,
+        scrollbarWidth = math.max(8, S(Menu.Position.scrollbarWidth)),
+        scrollbarPadding = S(Menu.Position.scrollbarPadding),
         headerRadius = Menu.Position.headerRadius * scale
     }
 end
 
-function Menu.DrawRect(x, y, width, height, r, g, b, a)
-    a = a or 1.0
+local function tryLoadFont(paths, sizePx)
+    if not (Susano and Susano.LoadFont) then
+        return nil
+    end
+    for _, path in ipairs(paths) do
+        local fontId = Susano.LoadFont(path, sizePx)
+        if fontId then
+            return fontId
+        end
+    end
+    return nil
+end
+
+local bannerFont = tryLoadFont({
+    "C:/Windows/Fonts/impact.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+}, 32)
+
+local uiFont = tryLoadFont({
+    "C:/Windows/Fonts/seguisb.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+}, 16)
+
+local smallFont = tryLoadFont({
+    "C:/Windows/Fonts/seguisb.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+}, 15)
+
+local textWidthCache = {}
+function Menu.GetTextWidth(text, sizePx, fontId)
+    text = tostring(text or "")
+    sizePx = sizePx or 15
+    local activeFont = fontId or uiFont
+    local key = text .. "|" .. tostring(math.floor(sizePx + 0.5)) .. "|" .. tostring(activeFont or 0)
+    if textWidthCache[key] then
+        return textWidthCache[key]
+    end
+    if Susano and Susano.GetTextWidth then
+        if activeFont and Susano.PushFont then
+            Susano.PushFont(activeFont)
+        end
+        local w = Susano.GetTextWidth(text, sizePx)
+        if activeFont and Susano.PopFont then
+            Susano.PopFont()
+        end
+        if w and w > 0 then
+            textWidthCache[key] = w
+            return w
+        end
+    end
+    return #text * (sizePx * 0.54)
+end
+
+local function normalizeRGBA(r, g, b, a)
     r = r or 1.0
     g = g or 1.0
     b = b or 1.0
-
+    a = a or 1.0
     if r > 1.0 then r = r / 255.0 end
     if g > 1.0 then g = g / 255.0 end
     if b > 1.0 then b = b / 255.0 end
     if a > 1.0 then a = a / 255.0 end
+    return r, g, b, a
+end
 
-    if Susano.DrawFilledRect then
+function Menu.DrawRect(x, y, width, height, r, g, b, a)
+    r, g, b, a = normalizeRGBA(r, g, b, a)
+    if Susano and Susano.DrawRectFilled then
+        Susano.DrawRectFilled(x, y, width, height, r, g, b, a, 0.0)
+    elseif Susano and Susano.DrawFilledRect then
         Susano.DrawFilledRect(x, y, width, height, r, g, b, a)
-    elseif Susano.FillRect then
+    elseif Susano and Susano.FillRect then
         Susano.FillRect(x, y, width, height, r, g, b, a)
-    elseif Susano.DrawRect then
-        for i = 0, height - 1 do
-            Susano.DrawRect(x, y + i, width, 1, r, g, b, a)
-        end
+    elseif Susano and Susano.DrawRect then
+        Susano.DrawRect(x, y, width, height, r, g, b, a, 1.0, 0.0)
     end
 end
 
-function Menu.DrawText(x, y, text, size_px, r, g, b, a)
-    local scale = Menu.Scale or 1.0
-    size_px = (size_px or 16) * scale
-    r = r or 1.0
-    g = g or 1.0
-    b = b or 1.0
-    a = a or 1.0
+function Menu.DrawText(x, y, text, size_px, r, g, b, a, fontId, unscaled)
+    local scale = unscaled and 1.0 or (Menu.Scale or 1.0)
+    local scaledSize = (size_px or 14) * scale
+    r, g, b, a = normalizeRGBA(r, g, b, a)
+    local activeFont = fontId or uiFont
+    if activeFont then
+        Susano.DrawText(x, y, tostring(text or ""), scaledSize, r, g, b, a, activeFont)
+    else
+        Susano.DrawText(x, y, tostring(text or ""), scaledSize, r, g, b, a)
+    end
+end
 
-    if r > 1.0 then r = r / 255.0 end
-    if g > 1.0 then g = g / 255.0 end
-    if b > 1.0 then b = b / 255.0 end
-    if a > 1.0 then a = a / 255.0 end
+local function drawShadowText(x, y, text, size_px, r, g, b, a, fontId)
+    local rN, gN, bN, aN = normalizeRGBA(r, g, b, a)
+    Menu.DrawText(x + 1, y + 1, text, size_px, 0.0, 0.0, 0.0, aN * 0.65, fontId)
+    Menu.DrawText(x, y, text, size_px, rN, gN, bN, aN, fontId)
+end
 
-    Susano.DrawText(x, y, text, size_px, r, g, b, a)
+local function drawSoftShadow(x, y, w, h)
+    if not (Susano and Susano.DrawRoundedRectFilled) then return end
+    local layers = {
+        { pad = 8, alpha = 0.025 },
+        { pad = 6, alpha = 0.035 },
+        { pad = 4, alpha = 0.055 },
+        { pad = 2, alpha = 0.085 },
+        { pad = 1, alpha = 0.130 },
+    }
+    for _, l in ipairs(layers) do
+        local p = l.pad
+        Susano.DrawRoundedRectFilled(x - p, y - p + 1, w + p * 2, h + p * 2, p + 2.0, 0.0, 0.0, 0.0, l.alpha)
+    end
+end
+
+local function computeBannerRect(texW, texH, boxX, boxY, boxW, boxH)
+    local texAspect = texW / texH
+    local dw, dh
+    if texAspect >= 2.0 then
+        dw = boxW * 0.86
+        dh = dw / texAspect
+    else
+        local s = math.min((boxW * 0.88) / texW, (boxH * 0.88) / texH)
+        dw = texW * s
+        dh = texH * s
+    end
+    return boxX + (boxW - dw) * 0.5, boxY + (boxH - dh) * 0.5, dw, dh
 end
 
 function Menu.DrawHeader()
     local scaledPos = Menu.GetScaledPosition()
     local scale = Menu.Scale or 1.0
     local x, y, width = scaledPos.x, scaledPos.y, scaledPos.width
-    local bannerHeight = Menu.Banner.height * scale
+    local bannerHeight = Menu.Banner.enabled and math.floor(Menu.Banner.height * scale + 0.5) or scaledPos.headerHeight
+    local subH = math.floor((Menu.BrandStripHeight or 24) * scale + 0.5)
 
-    -- Clean header: banner only; tab boxes start immediately beneath it.
-    Menu.DrawRect(x, y, width, bannerHeight, 8, 10, 14, 150)
-    if Menu.Banner.enabled and Menu.bannerTexture then
+    -- 1. Pure black banner + centered banner image (or fallback text)
+    Menu.DrawRect(x, y, width, bannerHeight, 0.0, 0.0, 0.0, 0.99)
+    if Menu.Banner.enabled and Menu.bannerTexture and Menu.bannerWidth > 0 and Menu.bannerHeight > 0 then
         local drawImage = Susano and (Susano.DrawImage or Susano.DrawTexture)
         if drawImage then
-            pcall(drawImage, Menu.bannerTexture, x, y, width, bannerHeight)
+            local dx, dy, dw, dh = computeBannerRect(Menu.bannerWidth, Menu.bannerHeight, x, y, width, bannerHeight)
+            if Susano.WithClipRect then
+                Susano.WithClipRect(x, y, width, bannerHeight, function()
+                    pcall(drawImage, Menu.bannerTexture, dx, dy, dw, dh, 1.0, 1.0, 1.0, 1.0)
+                end)
+            else
+                pcall(drawImage, Menu.bannerTexture, x, y, width, bannerHeight)
+            end
+        end
+    else
+        local bannerText = Menu.Banner.fallbackText or "DONT FUCK WITH AMIWA"
+        local bannerSize = (bannerFont and 28 or 22) * scale
+        if Susano and Susano.DrawTextCentered then
+            local textY = y + (bannerHeight - bannerSize) * 0.5
+            if bannerFont then
+                Susano.DrawTextCentered(x + width * 0.5, textY, bannerText, bannerSize, 0.96, 0.96, 0.96, 1.0, bannerFont)
+            else
+                Susano.DrawTextCentered(x + width * 0.5, textY, bannerText, bannerSize, 0.96, 0.96, 0.96, 1.0)
+            end
         end
     end
-    -- Intentionally no "AMIWA MENU" strip or text.
+
+    -- 2. "AMIWA MENU" subtitle bar directly beneath the banner
+    if subH > 0 then
+        local subY = y + bannerHeight
+        if Susano and Susano.DrawRectGradient then
+            Susano.DrawRectGradient(
+                x, subY, width, subH,
+                0.04, 0.04, 0.04, 0.97,
+                0.04, 0.04, 0.04, 0.97,
+                0.09, 0.09, 0.09, 0.97,
+                0.09, 0.09, 0.09, 0.97,
+                0.0
+            )
+        else
+            Menu.DrawRect(x, subY, width, subH, 0.06, 0.06, 0.06, 0.97)
+        end
+        if Susano and Susano.DrawLine then
+            Susano.DrawLine(x, subY, x + width, subY, 0.16, 0.16, 0.16, 0.95, 1.0)
+            Susano.DrawLine(x, subY + subH - 1, x + width, subY + subH - 1, 0.20, 0.20, 0.20, 0.95, 1.0)
+        end
+
+        local brandText = Menu.BrandText or "AMIWA MENU"
+        local smallSize = 13
+        local scaledSmall = smallSize * scale
+        local tw = Menu.GetTextWidth(brandText, scaledSmall, smallFont)
+        drawShadowText(x + (width - tw) * 0.5, subY + (subH - scaledSmall) * 0.5 - 1, brandText, smallSize, 0.95, 0.95, 0.95, 1.0, smallFont)
+    end
 end
 
 function Menu.DrawScrollbar(x, startY, visibleHeight, selectedIndex, totalItems, isMainMenu, menuWidth)
@@ -252,6 +478,7 @@ function Menu.DrawScrollbar(x, startY, visibleHeight, selectedIndex, totalItems,
     end
 
     local scaledPos = Menu.GetScaledPosition()
+    local scale = Menu.Scale or 1.0
     local scrollbarWidth = scaledPos.scrollbarWidth
     local scrollbarPadding = scaledPos.scrollbarPadding
     local width = menuWidth or scaledPos.width
@@ -270,72 +497,38 @@ function Menu.DrawScrollbar(x, startY, visibleHeight, selectedIndex, totalItems,
     if isMainMenu then
         adjustedIndex = selectedIndex - 1
     end
+    adjustedIndex = math.max(1, math.min(totalItems, adjustedIndex))
 
-
-    local thumbHeight = scrollbarHeight  
-    local thumbY
-    
-    if totalItems <= Menu.ItemsPerPage then
- 
-        thumbY = scrollbarY
-    else
-  
-        local scrollOffset = 0
-        if not isMainMenu and Menu.ItemScrollOffset then
-            scrollOffset = Menu.ItemScrollOffset
-        elseif isMainMenu and Menu.CategoryScrollOffset then
-            scrollOffset = Menu.CategoryScrollOffset
-        end
-        
-        local totalScrollable = totalItems - Menu.ItemsPerPage
-        local scrollProgress = scrollOffset / math.max(1, totalScrollable)
-        scrollProgress = math.min(1.0, math.max(0.0, scrollProgress))
-        
-      
-        local maxThumbY = scrollbarY + scrollbarHeight - thumbHeight
-        thumbY = scrollbarY + scrollProgress * (scrollbarHeight - thumbHeight)
-        thumbY = math.max(scrollbarY, math.min(maxThumbY, thumbY))
-    end
+    local pad = 2.0
+    local innerH = math.max(4.0, scrollbarHeight - pad * 2)
+    local ratio = math.min(1.0, Menu.ItemsPerPage / math.max(1, totalItems))
+    local thumbHeight = math.max(math.floor(18 * scale + 0.5), innerH * ratio)
+    if thumbHeight > innerH then thumbHeight = innerH end
+    local progress = (totalItems > 1) and ((adjustedIndex - 1) / (totalItems - 1)) or 0.0
+    local targetThumbY = scrollbarY + pad + (innerH - thumbHeight) * progress
 
     if not Menu.scrollbarY then
-        Menu.scrollbarY = thumbY
+        Menu.scrollbarY = targetThumbY
     end
     if not Menu.scrollbarHeight then
         Menu.scrollbarHeight = thumbHeight
     end
 
-    local smoothSpeed = 0.15
-    Menu.scrollbarY = Menu.scrollbarY + (thumbY - Menu.scrollbarY) * smoothSpeed
+    local smoothSpeed = Menu.SmoothFactor or 0.24
+    Menu.scrollbarY = Menu.scrollbarY + (targetThumbY - Menu.scrollbarY) * smoothSpeed
     Menu.scrollbarHeight = Menu.scrollbarHeight + (thumbHeight - Menu.scrollbarHeight) * smoothSpeed
+    if math.abs(Menu.scrollbarY - targetThumbY) < 0.25 then Menu.scrollbarY = targetThumbY end
+    if math.abs(Menu.scrollbarHeight - thumbHeight) < 0.25 then Menu.scrollbarHeight = thumbHeight end
 
-    local thumbPadding = 2
-    local bgR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 1.0
-    local bgG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.0
-    local bgB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 1.0
-    
-    
     if Susano and Susano.DrawRectFilled then
-      
-        Susano.DrawRectFilled(scrollbarX + thumbPadding - 1, Menu.scrollbarY + thumbPadding - 1,
-            scrollbarWidth - (thumbPadding * 2) + 2, Menu.scrollbarHeight - (thumbPadding * 2) + 2,
-            bgR * 0.3, bgG * 0.3, bgB * 0.3, 0.4,
-            (scrollbarWidth - (thumbPadding * 2) + 2) / 2)
-       
-        Susano.DrawRectFilled(scrollbarX + thumbPadding, Menu.scrollbarY + thumbPadding,
-            scrollbarWidth - (thumbPadding * 2), Menu.scrollbarHeight - (thumbPadding * 2),
-            bgR, bgG, bgB, 1.0,
-            (scrollbarWidth - (thumbPadding * 2)) / 2)
+        Susano.DrawRectFilled(scrollbarX, scrollbarY, scrollbarWidth, scrollbarHeight, 0.04, 0.04, 0.04, 0.96, 1.0)
+        if Susano.DrawRect then
+            Susano.DrawRect(scrollbarX, scrollbarY, scrollbarWidth, scrollbarHeight, 0.18, 0.18, 0.18, 0.95, 1.0, 1.0)
+        end
+        Susano.DrawRectFilled(scrollbarX + pad, Menu.scrollbarY, scrollbarWidth - pad * 2, Menu.scrollbarHeight, 0.88, 0.88, 0.88, 0.98, 0.5)
     else
-    
-        Menu.DrawRoundedRect(scrollbarX + thumbPadding - 1, Menu.scrollbarY + thumbPadding - 1,
-            scrollbarWidth - (thumbPadding * 2) + 2, Menu.scrollbarHeight - (thumbPadding * 2) + 2,
-            math.floor(bgR * 0.3 * 255), math.floor(bgG * 0.3 * 255), math.floor(bgB * 0.3 * 255), 102,
-            (scrollbarWidth - (thumbPadding * 2) + 2) / 2)
-     
-        Menu.DrawRoundedRect(scrollbarX + thumbPadding, Menu.scrollbarY + thumbPadding,
-            scrollbarWidth - (thumbPadding * 2), Menu.scrollbarHeight - (thumbPadding * 2),
-            bgR * 255, bgG * 255, bgB * 255, 255,
-            (scrollbarWidth - (thumbPadding * 2)) / 2)
+        Menu.DrawRect(scrollbarX, scrollbarY, scrollbarWidth, scrollbarHeight, 10, 10, 10, 245)
+        Menu.DrawRect(scrollbarX + pad, Menu.scrollbarY, scrollbarWidth - pad * 2, Menu.scrollbarHeight, 224, 224, 224, 250)
     end
 end
 
@@ -345,93 +538,68 @@ function Menu.DrawTabs(category, x, startY, width, tabHeight)
         return
     end
 
+    if Susano and Susano.DrawRectGradient then
+        Susano.DrawRectGradient(
+            x, startY, width, tabHeight,
+            0.09, 0.09, 0.09, 0.96,
+            0.09, 0.09, 0.09, 0.96,
+            0.04, 0.04, 0.04, 0.96,
+            0.04, 0.04, 0.04, 0.96,
+            0.0
+        )
+    else
+        Menu.DrawRect(x, startY, width, tabHeight, 0.06, 0.06, 0.06, 0.96)
+    end
+    if Susano and Susano.DrawLine then
+        Susano.DrawLine(x, startY + tabHeight - 1, x + width, startY + tabHeight - 1, 0.18, 0.18, 0.18, 0.95, 1.0)
+    end
+
     local numTabs = #category.tabs
+    if numTabs == 0 then return end
     local tabWidth = width / numTabs
-    local currentX = x
+
+    local selectedTabX = x + ((Menu.CurrentTab or 1) - 1) * tabWidth
+    if Menu.TabSelectorX == 0 then
+        Menu.TabSelectorX = selectedTabX
+        Menu.TabSelectorWidth = tabWidth
+    end
+    local smoothSpeed = Menu.SmoothFactor or 0.24
+    Menu.TabSelectorX = Menu.TabSelectorX + (selectedTabX - Menu.TabSelectorX) * smoothSpeed
+    Menu.TabSelectorWidth = Menu.TabSelectorWidth + (tabWidth - Menu.TabSelectorWidth) * smoothSpeed
+    if math.abs(Menu.TabSelectorX - selectedTabX) < 0.5 then Menu.TabSelectorX = selectedTabX end
+    if math.abs(Menu.TabSelectorWidth - tabWidth) < 0.5 then Menu.TabSelectorWidth = tabWidth end
+
+    local drawX = Menu.TabSelectorX
+    local drawW = Menu.TabSelectorWidth
+    if Susano and Susano.DrawRectGradient then
+        Susano.DrawRectGradient(
+            drawX, startY, drawW, tabHeight,
+            0.24, 0.24, 0.24, 0.98,
+            0.24, 0.24, 0.24, 0.98,
+            0.14, 0.14, 0.14, 0.98,
+            0.14, 0.14, 0.14, 0.98,
+            0.0
+        )
+    else
+        Menu.DrawRect(drawX, startY, drawW, tabHeight, 0.20, 0.20, 0.20, 0.98)
+    end
+    if Susano and Susano.DrawLine then
+        Susano.DrawLine(drawX, startY, drawX + drawW, startY, 0.36, 0.36, 0.36, 0.95, 1.0)
+        Susano.DrawLine(drawX, startY, drawX, startY + tabHeight, 0.36, 0.36, 0.36, 0.95, 1.0)
+        Susano.DrawLine(drawX + drawW, startY, drawX + drawW, startY + tabHeight, 0.36, 0.36, 0.36, 0.95, 1.0)
+        Susano.DrawLine(drawX, startY + tabHeight - 1, drawX + drawW, startY + tabHeight - 1, 0.78, 0.78, 0.78, 1.0, 2.0)
+    end
 
     for i, tab in ipairs(category.tabs) do
-        local tabX = currentX
-        local currentTabWidth
-        if i == numTabs then
-            currentTabWidth = (x + width) - currentX
-        else
-            currentTabWidth = tabWidth + (0.5 * scale)
-        end
-
+        local tabX = x + (i - 1) * tabWidth
         local isSelected = (i == Menu.CurrentTab)
-
-        if isSelected then
-            local targetWidth = currentTabWidth
-            if i == numTabs then
-                targetWidth = math.min(currentTabWidth, (x + width) - tabX - (1 * scale))
-            end
-
-            if Menu.TabSelectorX == 0 then
-                Menu.TabSelectorX = tabX
-                Menu.TabSelectorWidth = targetWidth
-            end
-
-            local smoothSpeed = Menu.SmoothFactor
-            Menu.TabSelectorX = Menu.TabSelectorX + (tabX - Menu.TabSelectorX) * smoothSpeed
-            Menu.TabSelectorWidth = Menu.TabSelectorWidth + (targetWidth - Menu.TabSelectorWidth) * smoothSpeed
-
-            if math.abs(Menu.TabSelectorX - tabX) < (0.5 * scale) then Menu.TabSelectorX = tabX end
-            if math.abs(Menu.TabSelectorWidth - targetWidth) < (0.5 * scale) then Menu.TabSelectorWidth = targetWidth end
-
-            local drawX = Menu.TabSelectorX
-            local drawWidth = Menu.TabSelectorWidth
-
-            local baseR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 1.0
-            local baseG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.0
-            local baseB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 1.0
-            local darkenAmount = 0.4
-
-            local gradientSteps = 20
-            local stepHeight = tabHeight / gradientSteps
-            local selectorWidth = drawWidth
-            local selectorX = drawX
-
-            for step = 0, gradientSteps - 1 do
-                local stepY = startY + (step * stepHeight)
-                local actualStepHeight = stepHeight
-                local maxY = startY + tabHeight
-                if stepY + actualStepHeight > maxY then
-                    actualStepHeight = maxY - stepY
-                end
-                if actualStepHeight > 0 and stepY < maxY then
-                    local stepGradientFactor = step / (gradientSteps - 1)
-                    local stepDarken = (1 - stepGradientFactor) * darkenAmount
-
-                    local stepR = math.max(0, baseR - stepDarken)
-                    local stepG = math.max(0, baseG - stepDarken)
-                    local stepB = math.max(0, baseB - stepDarken)
-
-                    if Susano and Susano.DrawRectFilled then
-                        Susano.DrawRectFilled(selectorX, stepY, selectorWidth, actualStepHeight, stepR, stepG, stepB, 0.9, 0.0)
-                    else
-                        Menu.DrawRect(selectorX, stepY, selectorWidth, actualStepHeight, stepR * 255, stepG * 255, stepB * 255, 220)
-                    end
-                end
-            end
-
-            Menu.DrawRect(selectorX, startY, (3 * scale), tabHeight, Menu.Colors.SelectedBg.r, Menu.Colors.SelectedBg.g, Menu.Colors.SelectedBg.b, 255)
-        end
-
-        Menu.DrawRect(tabX, startY, currentTabWidth, tabHeight, Menu.Colors.BackgroundDark.r, Menu.Colors.BackgroundDark.g, Menu.Colors.BackgroundDark.b, isSelected and 0 or 50)
-
-        local textSize = 17
+        local textSize = 13
         local scaledTextSize = textSize * scale
-        local textY = startY + tabHeight / 2 - (scaledTextSize / 2) + (1 * scale)
-        local textWidth = 0
-        if Susano and Susano.GetTextWidth then
-            textWidth = Susano.GetTextWidth(tab.name, scaledTextSize)
-        else
-            textWidth = string.len(tab.name) * 9 * scale
-        end
-        local textX = tabX + (currentTabWidth / 2) - (textWidth / 2)
-        Menu.DrawText(textX, textY, tab.name, textSize, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 1.0)
-
-        currentX = currentX + tabWidth
+        local textWidth = Menu.GetTextWidth(tab.name, scaledTextSize, smallFont)
+        local textX = tabX + (tabWidth - textWidth) * 0.5
+        local textY = startY + (tabHeight - scaledTextSize) * 0.5 - 1
+        local shade = isSelected and 0.95 or 0.72
+        drawShadowText(textX, textY, tab.name, textSize, shade, shade, shade, 1.0, smallFont)
     end
 end
 
@@ -458,531 +626,260 @@ local function findNextNonSeparator(items, startIndex, direction)
     return startIndex
 end
 
-function Menu.DrawItem(x, itemY, width, itemHeight, item, isSelected)
+local function drawMetallicSelector(lx, selY, lw, rowH)
+    if Susano and Susano.DrawRectGradient then
+        if Menu.GradientType == 2 then
+            Susano.DrawRectGradient(
+                lx, selY, lw, rowH,
+                0.34, 0.34, 0.34, 0.97,
+                0.12, 0.12, 0.12, 0.70,
+                0.08, 0.08, 0.08, 0.70,
+                0.20, 0.20, 0.20, 0.97,
+                0.0
+            )
+        else
+            Susano.DrawRectGradient(
+                lx, selY, lw, rowH,
+                0.34, 0.34, 0.34, 0.97,
+                0.34, 0.34, 0.34, 0.97,
+                0.15, 0.15, 0.15, 0.97,
+                0.15, 0.15, 0.15, 0.97,
+                0.0
+            )
+        end
+    else
+        Menu.DrawRect(lx, selY, lw, rowH, 0.24, 0.24, 0.24, 0.97)
+    end
+    if Susano and Susano.DrawLine then
+        Susano.DrawLine(lx, selY, lx + lw, selY, 0.72, 0.72, 0.72, 0.95, 1.0)
+        Susano.DrawLine(lx, selY, lx, selY + rowH, 0.42, 0.42, 0.42, 0.90, 1.0)
+        Susano.DrawLine(lx + lw - 1, selY, lx + lw - 1, selY + rowH, 0.42, 0.42, 0.42, 0.90, 1.0)
+        Susano.DrawLine(lx, selY + rowH - 1, lx + lw, selY + rowH - 1, 0.28, 0.28, 0.28, 0.90, 1.0)
+    end
+end
+
+function Menu.DrawItem(x, itemY, width, itemHeight, item, isSelected, skipBg)
     local scale = Menu.Scale or 1.0
-    
+    local textPadX = math.floor(12 * scale + 0.5)
+
     if item.isSeparator then
-        Menu.DrawRect(x, itemY, width, itemHeight, Menu.Colors.BackgroundDark.r, Menu.Colors.BackgroundDark.g, Menu.Colors.BackgroundDark.b, 50)
+        if not skipBg then
+            Menu.DrawRect(x, itemY, width, itemHeight, 0.02, 0.02, 0.02, 0.96)
+        end
 
         if item.separatorText then
-            local textY = itemY + itemHeight / 2 - (7 * scale)
-            local textSize = 14 * scale
+            local textSize = 13
+            local scaledSize = textSize * scale
+            local textY = itemY + (itemHeight - scaledSize) * 0.5 - 1
+            local textWidth = Menu.GetTextWidth(item.separatorText, scaledSize, smallFont)
+            local textX = x + (width - textWidth) * 0.5
 
-            local textWidth = 0
-            if Susano and Susano.GetTextWidth then
-                textWidth = Susano.GetTextWidth(item.separatorText, textSize)
-            else
-                textWidth = string.len(item.separatorText) * 8 * scale
-            end
+            drawShadowText(textX, textY, item.separatorText, textSize, 0.85, 0.85, 0.85, 1.0, smallFont)
 
-            local textX = x + (width / 2) - (textWidth / 2)
-
-            Menu.DrawText(textX, textY, item.separatorText, 14, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 1.0)
-
-            local barY = itemY + (itemHeight / 2)
+            local barY = math.floor(itemY + itemHeight * 0.5)
             local barSpacing = 8 * scale
-            local barMaxLength = 80 * scale
-            local barHeight = 1 * scale
-            local barRadius = 0.5 * scale
+            local barMaxLength = 70 * scale
 
-            local leftBarX = textX - barSpacing - barMaxLength
-            local leftBarWidth = math.min(barMaxLength, textX - leftBarX - barSpacing)
-            if leftBarWidth > 0 and leftBarX >= x + 15 then
-                if Susano and Susano.DrawRectFilled then
-                    Susano.DrawRectFilled(leftBarX, math.floor(barY), leftBarWidth, barHeight,
-                        Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 100 / 255.0,
-                        barRadius)
-                else
-                    Menu.DrawRect(leftBarX, math.floor(barY), leftBarWidth, barHeight, Menu.Colors.TextWhite.r, Menu.Colors.TextWhite.g, Menu.Colors.TextWhite.b, 100)
-                end
+            local leftBarX = math.max(x + textPadX, textX - barSpacing - barMaxLength)
+            local leftBarWidth = (textX - barSpacing) - leftBarX
+            if leftBarWidth > 2 then
+                Menu.DrawRect(leftBarX, barY, leftBarWidth, 1, 0.35, 0.35, 0.35, 0.75)
             end
 
             local rightBarX = textX + textWidth + barSpacing
-            local rightBarWidth = math.min(barMaxLength, (x + width - 15) - rightBarX)
-            if rightBarWidth > 0 and rightBarX + rightBarWidth <= x + width - 15 then
-                if Susano and Susano.DrawRectFilled then
-                    Susano.DrawRectFilled(rightBarX, math.floor(barY), rightBarWidth, barHeight,
-                        Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 100 / 255.0,
-                        barRadius)
-                else
-                    Menu.DrawRect(rightBarX, math.floor(barY), rightBarWidth, barHeight, Menu.Colors.TextWhite.r, Menu.Colors.TextWhite.g, Menu.Colors.TextWhite.b, 100)
-                end
+            local rightBarWidth = math.min(barMaxLength, (x + width - textPadX) - rightBarX)
+            if rightBarWidth > 2 then
+                Menu.DrawRect(rightBarX, barY, rightBarWidth, 1, 0.35, 0.35, 0.35, 0.75)
             end
         end
         return
     end
 
-    Menu.DrawRect(x, itemY, width, itemHeight, Menu.Colors.BackgroundDark.r, Menu.Colors.BackgroundDark.g, Menu.Colors.BackgroundDark.b, 62)
-    -- Fine divider gives each option a clean, evenly aligned box edge.
-    Menu.DrawRect(x + 1, itemY + itemHeight - 1, width - 2, 1, 135, 145, 160, 72)
-
-    if isSelected then
-        if Menu.SelectorY == 0 then
-            Menu.SelectorY = itemY
+    if not skipBg then
+        Menu.DrawRect(x, itemY, width, itemHeight, 0.02, 0.02, 0.02, 0.96)
+        if Susano and Susano.DrawLine then
+            Susano.DrawLine(x + 1, itemY + itemHeight - 1, x + width - 1, itemY + itemHeight - 1, 0.12, 0.12, 0.12, 0.50, 1.0)
         end
-
-        local smoothSpeed = Menu.SmoothFactor
-        Menu.SelectorY = Menu.SelectorY + (itemY - Menu.SelectorY) * smoothSpeed
-        if math.abs(Menu.SelectorY - itemY) < 0.5 then
-            Menu.SelectorY = itemY
+        if isSelected then
+            if Menu.SelectorY == 0 then Menu.SelectorY = itemY end
+            Menu.SelectorY = Menu.SelectorY + (itemY - Menu.SelectorY) * (Menu.SmoothFactor or 0.24)
+            if math.abs(Menu.SelectorY - itemY) < 0.5 then Menu.SelectorY = itemY end
+            drawMetallicSelector(x, Menu.SelectorY, width, itemHeight)
         end
-        
-        local drawY = Menu.SelectorY
-
-        local baseR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 1.0
-        local baseG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.0
-        local baseB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 1.0
-        local darkenAmount = 0.4
-
-        local selectorX = x + 1
-        
-        if Menu.GradientType == 2 then
-            local gradientSteps = 120
-            local drawWidth = width - 2
-            local stepWidth = drawWidth / gradientSteps
-            local selectorY = drawY
-            local selectorHeight = itemHeight - 1
-
-            for step = 0, gradientSteps - 1 do
-                local stepX = x + (step * stepWidth)
-                local actualStepWidth = stepWidth
-                
-                if actualStepWidth > 0 then
-                    local stepGradientFactor = step / (gradientSteps - 1)
-                   
-                    local easedFactor = stepGradientFactor < 0.5 
-                        and 4 * stepGradientFactor * stepGradientFactor * stepGradientFactor
-                        or 1 - math.pow(-2 * stepGradientFactor + 2, 3) / 2
-                    local darkenFactor = easedFactor * easedFactor
-                    local stepDarken = darkenFactor * 0.75
-
-                    local stepR = math.max(0, baseR - stepDarken)
-                    local stepG = math.max(0, baseG - stepDarken)
-                    local stepB = math.max(0, baseB - stepDarken)
-                    
-                 
-                    local brightness = 1.0
-                    if step < gradientSteps * 0.1 then
-                        brightness = 1.0 + (0.15 * (1.0 - step / (gradientSteps * 0.1)))
-                    end
-                    stepR = math.min(1.0, stepR * brightness)
-                    stepG = math.min(1.0, stepG * brightness)
-                    stepB = math.min(1.0, stepB * brightness)
-                    
-                    local alpha = 0.95
-                    if step > gradientSteps - 20 then
-                        alpha = 0.95 * (1.0 - ((step - (gradientSteps - 20)) / 20))
-                    end
-
-                    if Susano and Susano.DrawRectFilled then
-                        Susano.DrawRectFilled(stepX, selectorY, actualStepWidth, selectorHeight, stepR, stepG, stepB, alpha, 0.0)
-                    else
-                        Menu.DrawRect(stepX, selectorY, actualStepWidth, selectorHeight, stepR * 255, stepG * 255, stepB * 255, math.floor(alpha * 255))
-                    end
-                end
-            end
-        else
-            local gradientSteps = 50
-            local stepHeight = itemHeight / gradientSteps
-            local selectorWidth = width - 2
-    
-            for step = 0, gradientSteps - 1 do
-                local stepY = drawY + (step * stepHeight)
-                local actualStepHeight = math.min(stepHeight, (drawY + itemHeight) - stepY)
-                if actualStepHeight > 0 then
-                    local stepGradientFactor = step / (gradientSteps - 1)
-                    
-                    local easedFactor = stepGradientFactor * stepGradientFactor * (3.0 - 2.0 * stepGradientFactor)
-                    
-                    local stepDarken = easedFactor * darkenAmount * 1.0
-
-                    local stepR = math.max(0, baseR - stepDarken)
-                    local stepG = math.max(0, baseG - stepDarken)
-                    local stepB = math.max(0, baseB - stepDarken)
-                    
-                   
-                    local brightness = 1.0
-                    if step < gradientSteps * 0.15 then
-                        brightness = 1.0 + (0.12 * (1.0 - step / (gradientSteps * 0.15)))
-                    end
-                    stepR = math.min(1.0, stepR * brightness)
-                    stepG = math.min(1.0, stepG * brightness)
-                    stepB = math.min(1.0, stepB * brightness)
-
-                    if Susano and Susano.DrawRectFilled then
-                        Susano.DrawRectFilled(selectorX, stepY, selectorWidth, actualStepHeight, stepR, stepG, stepB, 0.95, 0.0)
-                    else
-                        Menu.DrawRect(selectorX, stepY, selectorWidth, actualStepHeight, stepR * 255, stepG * 255, stepB * 255, 242)
-                    end
-                end
-            end
-        end
-
-        Menu.DrawRect(selectorX, drawY, 2, itemHeight - 1, Menu.Colors.SelectedBg.r, Menu.Colors.SelectedBg.g, Menu.Colors.SelectedBg.b, 255)
     end
 
-    local textX = x + (16 * scale)
-    local textY = itemY + itemHeight / 2 - (8 * scale)
-    local textSize = 17 * scale
-    Menu.DrawText(textX, textY, item.name, 17, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 1.0)
+    local textSize = 14
+    local scaledTextSize = textSize * scale
+    local textX = x + textPadX
+    local textY = itemY + (itemHeight - scaledTextSize) * 0.5 - 1
+    local textShade = isSelected and 1.0 or 0.88
+    if isSelected then
+        drawShadowText(textX, textY, item.name, textSize, textShade, textShade, textShade, 1.0, uiFont)
+    else
+        Menu.DrawText(textX, textY, item.name, textSize, textShade, textShade, textShade, 1.0, uiFont)
+    end
 
-    if item.type == "toggle" then
-        local toggleWidth = 36 * scale
-        local toggleHeight = 16 * scale
-        local toggleX = x + width - toggleWidth - (16 * scale)
-        local toggleY = itemY + (itemHeight / 2) - (toggleHeight / 2)
-        local toggleRadius = toggleHeight / 2
-
-        if item.value then
-            local tR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 1.0
-            local tG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.0
-            local tB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 1.0
-
-            if Susano and Susano.DrawRectFilled then
-                Susano.DrawRectFilled(toggleX, toggleY, toggleWidth, toggleHeight,
-                    tR, tG, tB, 0.95,
-                    toggleRadius)
+    local function drawTogglePill(toggleX, toggleY, toggleWidth, toggleHeight, on)
+        local toggleRadius = toggleHeight * 0.5
+        if Susano and Susano.DrawRectFilled then
+            if on then
+                Susano.DrawRectFilled(toggleX, toggleY, toggleWidth, toggleHeight, 0.76, 0.76, 0.80, 0.96, toggleRadius)
             else
-                Menu.DrawRoundedRect(toggleX, toggleY, toggleWidth, toggleHeight,
-                    tR * 255, tG * 255, tB * 255, 242,
-                    toggleRadius)
+                Susano.DrawRectFilled(toggleX, toggleY, toggleWidth, toggleHeight, 0.18, 0.18, 0.18, 0.95, toggleRadius)
+            end
+            if Susano.DrawRoundedRect then
+                Susano.DrawRoundedRect(toggleX, toggleY, toggleWidth, toggleHeight, toggleRadius, 0.42, 0.42, 0.44, 0.75, 1.0)
             end
         else
-            if Susano and Susano.DrawRectFilled then
-                Susano.DrawRectFilled(toggleX, toggleY, toggleWidth, toggleHeight,
-                    0.2, 0.2, 0.2, 0.95,
-                    toggleRadius)
-            else
-                Menu.DrawRoundedRect(toggleX, toggleY, toggleWidth, toggleHeight,
-                    51, 51, 51, 242,
-                    toggleRadius)
-            end
+            Menu.DrawRoundedRect(toggleX, toggleY, toggleWidth, toggleHeight, on and 194 or 46, on and 194 or 46, on and 204 or 46, 245, toggleRadius)
         end
 
         local circleSize = toggleHeight - 4
         local circleY = toggleY + 2
-        local circleX
-        if item.value then
-            circleX = toggleX + toggleWidth - circleSize - 2
-        else
-            circleX = toggleX + 2
-        end
-
-        local isGrayTheme = (Menu.CurrentTheme == "Grxy")
-        local circleR, circleG, circleB
-        if isGrayTheme then
-            circleR = 1.0
-            circleG = 1.0
-            circleB = 1.0
-        else
-            circleR = 0.0
-            circleG = 0.0
-            circleB = 0.0
-        end
-
+        local circleX = on and (toggleX + toggleWidth - circleSize - 2) or (toggleX + 2)
         if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(circleX, circleY, circleSize, circleSize,
-                circleR, circleG, circleB, 1.0,
-                circleSize / 2)
+            Susano.DrawRectFilled(circleX, circleY, circleSize, circleSize, 0.98, 0.98, 0.98, 1.0, circleSize * 0.5)
         else
-            Menu.DrawRoundedRect(circleX, circleY, circleSize, circleSize,
-                circleR * 255, circleG * 255, circleB * 255, 255,
-                circleSize / 2)
+            Menu.DrawRoundedRect(circleX, circleY, circleSize, circleSize, 250, 250, 250, 255, circleSize * 0.5)
         end
+    end
+
+    local function drawSliderBar(sliderX, sliderY, sliderWidth, sliderHeight, percent)
+        if Susano and Susano.DrawRectFilled then
+            Susano.DrawRectFilled(sliderX, sliderY, sliderWidth, sliderHeight, 0.14, 0.14, 0.14, 0.90, 3.0)
+            if percent > 0 then
+                Susano.DrawRectFilled(sliderX, sliderY, sliderWidth * percent, sliderHeight, 0.78, 0.78, 0.82, 1.0, 3.0)
+            end
+        else
+            Menu.DrawRoundedRect(sliderX, sliderY, sliderWidth, sliderHeight, 36, 36, 36, 230, 3.0)
+            if percent > 0 then
+                Menu.DrawRoundedRect(sliderX, sliderY, sliderWidth * percent, sliderHeight, 200, 200, 210, 255, 3.0)
+            end
+        end
+        local thumbSize = 10 * scale
+        local thumbX = sliderX + (sliderWidth * percent) - (thumbSize * 0.5)
+        local thumbY = sliderY + (sliderHeight * 0.5) - (thumbSize * 0.5)
+        if Susano and Susano.DrawRectFilled then
+            Susano.DrawRectFilled(thumbX, thumbY, thumbSize, thumbSize, 0.98, 0.98, 0.98, 1.0, thumbSize * 0.5)
+        else
+            Menu.DrawRoundedRect(thumbX, thumbY, thumbSize, thumbSize, 250, 250, 250, 255, thumbSize * 0.5)
+        end
+    end
+
+    if item.type == "toggle" then
+        local toggleWidth = 34 * scale
+        local toggleHeight = 15 * scale
+        local toggleX = x + width - toggleWidth - textPadX
+        local toggleY = itemY + (itemHeight - toggleHeight) * 0.5
+        drawTogglePill(toggleX, toggleY, toggleWidth, toggleHeight, item.value)
 
         if item.hasSlider then
-            local sliderWidth = 85 * scale
-            local sliderHeight = 6 * scale
-            local sliderX = x + width - sliderWidth - (95 * scale)
-            local sliderY = itemY + (itemHeight / 2) - (sliderHeight / 2)
+            local sliderWidth = 80 * scale
+            local sliderHeight = 5 * scale
+            local valueStr = string.format("%.1f", item.sliderValue or item.sliderMin or 0.0)
+            local valW = Menu.GetTextWidth(valueStr, 11 * scale, smallFont)
+            local valueX = toggleX - valW - (10 * scale)
+            local sliderX = valueX - sliderWidth - (8 * scale)
+            local sliderY = itemY + (itemHeight - sliderHeight) * 0.5
 
             local currentValue = item.sliderValue or item.sliderMin or 0.0
             local minValue = item.sliderMin or 0.0
             local maxValue = item.sliderMax or 100.0
+            local percent = math.max(0.0, math.min(1.0, (currentValue - minValue) / math.max(0.0001, maxValue - minValue)))
 
-            local percent = (currentValue - minValue) / (maxValue - minValue)
-            percent = math.max(0.0, math.min(1.0, percent))
-
-            if Susano and Susano.DrawRectFilled then
-                Susano.DrawRectFilled(sliderX, sliderY, sliderWidth, sliderHeight,
-                    0.12, 0.12, 0.12, 0.7, 3.0)
-            else
-                Menu.DrawRoundedRect(sliderX, sliderY, sliderWidth, sliderHeight,
-                    31, 31, 31, 180, 3.0)
-            end
-
-            if percent > 0 then
-                if Susano and Susano.DrawRectFilled then
-                    local accentR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0 * 1.3) or 1.0
-                    local accentG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0 * 1.3) or 0.0
-                    local accentB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0 * 1.3) or 1.0
-                    accentR = math.min(1.0, accentR)
-                    accentG = math.min(1.0, accentG)
-                    accentB = math.min(1.0, accentB)
-                    Susano.DrawRectFilled(sliderX, sliderY, sliderWidth * percent, sliderHeight,
-                        accentR, accentG, accentB, 1.0, 3.0)
-                else
-                    local accentR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and math.min(255, Menu.Colors.SelectedBg.r * 1.3) or 255
-                    local accentG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and math.min(255, Menu.Colors.SelectedBg.g * 1.3) or 0
-                    local accentB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and math.min(255, Menu.Colors.SelectedBg.b * 1.3) or 255
-                    Menu.DrawRoundedRect(sliderX, sliderY, sliderWidth * percent, sliderHeight,
-                        accentR, accentG, accentB, 255, 3.0)
-                end
-            end
-
-            local thumbSize = 10 * scale
-            local thumbX = sliderX + (sliderWidth * percent) - (thumbSize / 2)
-            local thumbY = itemY + (itemHeight / 2) - (thumbSize / 2)
-
-            if Susano and Susano.DrawRectFilled then
-                Susano.DrawRectFilled(thumbX, thumbY, thumbSize, thumbSize,
-                    1.0, 1.0, 1.0, 1.0, 5.0)
-            else
-                Menu.DrawRoundedRect(thumbX, thumbY, thumbSize, thumbSize,
-                    255, 255, 255, 255, 5.0)
-            end
-
-            local valueText
-            if item.name == "Freecam" then
-                valueText = string.format("%.1f", currentValue)
-            else
-                valueText = string.format("%.1f", currentValue)
-            end
-            local valuePadding = 10 * scale
-            local valueX = sliderX + sliderWidth + valuePadding
-            local valueY = sliderY + (sliderHeight / 2) - (6 * scale)
-            local valueTextSize = 10 * scale
-            Menu.DrawText(valueX, valueY, valueText, 10, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 0.8)
+            drawSliderBar(sliderX, sliderY, sliderWidth, sliderHeight, percent)
+            Menu.DrawText(valueX, itemY + (itemHeight - 11 * scale) * 0.5 - 1, valueStr, 11, 0.85, 0.85, 0.85, 0.95, smallFont)
         end
     elseif item.type == "toggle_selector" then
         local toggleWidth = 32 * scale
         local toggleHeight = 14 * scale
-        local toggleX = x + width - toggleWidth - (15 * scale)
-        local toggleY = itemY + (itemHeight / 2) - (toggleHeight / 2)
-        local toggleRadius = toggleHeight / 2
-
-        if item.value then
-            local tR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 1.0
-            local tG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.0
-            local tB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 1.0
-
-            if Susano and Susano.DrawRectFilled then
-                Susano.DrawRectFilled(toggleX, toggleY, toggleWidth, toggleHeight, tR, tG, tB, 0.95, toggleRadius)
-            else
-                Menu.DrawRoundedRect(toggleX, toggleY, toggleWidth, toggleHeight, tR * 255, tG * 255, tB * 255, 242, toggleRadius)
-            end
-        else
-            if Susano and Susano.DrawRectFilled then
-                Susano.DrawRectFilled(toggleX, toggleY, toggleWidth, toggleHeight, 0.2, 0.2, 0.2, 0.95, toggleRadius)
-            else
-                Menu.DrawRoundedRect(toggleX, toggleY, toggleWidth, toggleHeight, 51, 51, 51, 242, toggleRadius)
-            end
-        end
-
-        local circleSize = toggleHeight - 4
-        local circleY = toggleY + 2
-        local circleX
-        if item.value then
-            circleX = toggleX + toggleWidth - circleSize - 2
-        else
-            circleX = toggleX + 2
-        end
-
-        local isGrayTheme = (Menu.CurrentTheme == "Grxy")
-        local circleR, circleG, circleB
-        if isGrayTheme then
-            circleR = 1.0
-            circleG = 1.0
-            circleB = 1.0
-        else
-            circleR = 0.0
-            circleG = 0.0
-            circleB = 0.0
-        end
-
-        if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(circleX, circleY, circleSize, circleSize, circleR, circleG, circleB, 1.0, circleSize / 2)
-        else
-            Menu.DrawRoundedRect(circleX, circleY, circleSize, circleSize, circleR * 255, circleG * 255, circleB * 255, 255, circleSize / 2)
-        end
+        local toggleX = x + width - toggleWidth - textPadX
+        local toggleY = itemY + (itemHeight - toggleHeight) * 0.5
+        drawTogglePill(toggleX, toggleY, toggleWidth, toggleHeight, item.value)
 
         if item.options then
             local selectedIndex = item.selected or 1
             local selectedOption = item.options[selectedIndex] or ""
-            local selectorSize = 16 * scale
-            local textY = itemY + itemHeight / 2 - (7 * scale)
-
+            local selSize = 13
+            local scaledSel = selSize * scale
             local fullText = "< " .. selectedOption .. " >"
-            local selectorWidth = 0
-            if Susano and Susano.GetTextWidth then
-                selectorWidth = Susano.GetTextWidth(fullText, selectorSize)
-            else
-                selectorWidth = string.len(fullText) * 9 * scale
-            end
-
-            local selectorX = toggleX - selectorWidth - (15 * scale)
-
-            Menu.DrawText(selectorX, textY, "<", selectorSize,
-                Menu.Colors.TextWhite.r / 255.0 * 0.8, Menu.Colors.TextWhite.g / 255.0 * 0.8, Menu.Colors.TextWhite.b / 255.0 * 0.8, 0.8)
-
-            local leftArrowWidth = 0
-            if Susano and Susano.GetTextWidth then
-                leftArrowWidth = Susano.GetTextWidth("< ", selectorSize)
-            else
-                leftArrowWidth = 18 * scale
-            end
-            Menu.DrawText(selectorX + leftArrowWidth, textY, selectedOption, 16, 1.0, 1.0, 1.0, 1.0)
-
-            local optionWidth = 0
-            if Susano and Susano.GetTextWidth then
-                optionWidth = Susano.GetTextWidth(selectedOption, selectorSize)
-            else
-                optionWidth = string.len(selectedOption) * 9 * scale
-            end
-            Menu.DrawText(selectorX + leftArrowWidth + optionWidth + (5 * scale), textY, ">", 16,
-                Menu.Colors.TextWhite.r / 255.0 * 0.8, Menu.Colors.TextWhite.g / 255.0 * 0.8, Menu.Colors.TextWhite.b / 255.0 * 0.8, 0.8)
+            local selectorWidth = Menu.GetTextWidth(fullText, scaledSel, smallFont)
+            local selectorX = toggleX - selectorWidth - (12 * scale)
+            local selY = itemY + (itemHeight - scaledSel) * 0.5 - 1
+            drawShadowText(selectorX, selY, fullText, selSize, 0.92, 0.92, 0.92, 1.0, smallFont)
         end
     elseif item.type == "slider" then
-        local sliderWidth = 100 * scale
-        local sliderHeight = 7 * scale
-        local sliderX = x + width - sliderWidth - (60 * scale)
-        local sliderY = itemY + (itemHeight / 2) - (sliderHeight / 2)
-
+        local sliderWidth = 96 * scale
+        local sliderHeight = 6 * scale
         local currentValue = item.value or item.min or 0.0
         local minValue = item.min or 0.0
         local maxValue = item.max or 100.0
-
-        local percent = (currentValue - minValue) / (maxValue - minValue)
-        percent = math.max(0.0, math.min(1.0, percent))
-
-        if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(sliderX, sliderY, sliderWidth, sliderHeight,
-                0.12, 0.12, 0.12, 0.7, 3.0)
-        else
-            Menu.DrawRoundedRect(sliderX, sliderY, sliderWidth, sliderHeight,
-                31, 31, 31, 180, 3.0)
-        end
-
-        if percent > 0 then
-            if Susano and Susano.DrawRectFilled then
-                local accentR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0 * 1.3) or 1.0
-                local accentG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0 * 1.3) or 0.0
-                local accentB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0 * 1.3) or 1.0
-                accentR = math.min(1.0, accentR)
-                accentG = math.min(1.0, accentG)
-                accentB = math.min(1.0, accentB)
-                Susano.DrawRectFilled(sliderX, sliderY, sliderWidth * percent, sliderHeight,
-                    accentR, accentG, accentB, 1.0, 3.0)
-            else
-                local accentR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and math.min(255, Menu.Colors.SelectedBg.r * 1.3) or 255
-                local accentG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and math.min(255, Menu.Colors.SelectedBg.g * 1.3) or 0
-                local accentB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and math.min(255, Menu.Colors.SelectedBg.b * 1.3) or 255
-                Menu.DrawRoundedRect(sliderX, sliderY, sliderWidth * percent, sliderHeight,
-                    accentR, accentG, accentB, 255, 3.0)
-            end
-        end
-
-        local thumbSize = 11 * scale
-        local thumbX = sliderX + (sliderWidth * percent) - (thumbSize / 2)
-        local thumbY = itemY + (itemHeight / 2) - (thumbSize / 2)
-
-        if Susano and Susano.DrawRectFilled then
-                Susano.DrawRectFilled(thumbX, thumbY, thumbSize, thumbSize,
-                    1.0, 1.0, 1.0, 1.0, 5.0 * scale)
-            else
-                Menu.DrawRoundedRect(thumbX, thumbY, thumbSize, thumbSize,
-                    255, 255, 255, 255, 5.0 * scale)
-            end
+        local percent = math.max(0.0, math.min(1.0, (currentValue - minValue) / math.max(0.0001, maxValue - minValue)))
 
         local valueText = string.format("%.0f", currentValue)
-        local valuePadding = 10 * scale
-        local valueX = sliderX + sliderWidth + valuePadding
-        local valueY = sliderY + (sliderHeight / 2) - (6 * scale)
-        local valueTextSize = 11 * scale
-        Menu.DrawText(valueX, valueY, valueText, 11, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 0.8)
+        local valW = Menu.GetTextWidth(valueText, 12 * scale, smallFont)
+        local valueX = x + width - valW - textPadX
+        local sliderX = valueX - sliderWidth - (10 * scale)
+        local sliderY = itemY + (itemHeight - sliderHeight) * 0.5
+
+        drawSliderBar(sliderX, sliderY, sliderWidth, sliderHeight, percent)
+        Menu.DrawText(valueX, itemY + (itemHeight - 12 * scale) * 0.5 - 1, valueText, 12, 0.88, 0.88, 0.88, 0.95, smallFont)
     elseif item.type == "selector" and item.options then
         local selectedIndex = item.selected or 1
         local selectedOption = item.options[selectedIndex] or ""
-        local selectorSize = 17 * scale
-
+        local selSize = 13
+        local scaledSel = selSize * scale
         local isWardrobeSelector = false
-        local wardrobeItemNames = {"Hat", "Mask", "Glasses", "Torso", "Tshirt", "Pants", "Shoes"}
-        for _, name in ipairs(wardrobeItemNames) do
+        for _, name in ipairs({"Hat", "Mask", "Glasses", "Torso", "Tshirt", "Pants", "Shoes"}) do
             if item.name == name then
                 isWardrobeSelector = true
                 break
             end
         end
 
-        if isWardrobeSelector then
-            local displayValue = selectedIndex
-            local selectorText = "- " .. tostring(displayValue) .. " -"
-            local selectorWidth = 0
-            if Susano and Susano.GetTextWidth then
-                selectorWidth = Susano.GetTextWidth(selectorText, selectorSize)
-            else
-                selectorWidth = string.len(selectorText) * 9 * scale
-            end
-            local selectorX = x + width - selectorWidth - (16 * scale)
-            Menu.DrawText(selectorX, textY, selectorText, 17, 1.0, 1.0, 1.0, 1.0)
-        else
-            local fullText = "< " .. selectedOption .. " >"
-            local selectorWidth = 0
-            if Susano and Susano.GetTextWidth then
-                selectorWidth = Susano.GetTextWidth(fullText, selectorSize)
-            else
-                selectorWidth = string.len(fullText) * 9 * scale
-            end
-
-            local selectorX = x + width - selectorWidth - (16 * scale)
-
-            Menu.DrawText(selectorX, textY, "<", 17,
-                Menu.Colors.TextWhite.r / 255.0 * 0.8, Menu.Colors.TextWhite.g / 255.0 * 0.8, Menu.Colors.TextWhite.b / 255.0 * 0.8, 0.8)
-
-            local leftArrowWidth = 0
-            if Susano and Susano.GetTextWidth then
-                leftArrowWidth = Susano.GetTextWidth("< ", selectorSize)
-            else
-                leftArrowWidth = 18 * scale
-            end
-            Menu.DrawText(selectorX + leftArrowWidth, textY, selectedOption, 17,
-                1.0, 1.0, 1.0, 1.0)
-
-            local optionWidth = 0
-            if Susano and Susano.GetTextWidth then
-                optionWidth = Susano.GetTextWidth(selectedOption, selectorSize)
-            else
-                optionWidth = string.len(selectedOption) * 9 * scale
-            end
-            Menu.DrawText(selectorX + leftArrowWidth + optionWidth + (5 * scale), textY, ">", 17,
-                Menu.Colors.TextWhite.r / 255.0 * 0.8, Menu.Colors.TextWhite.g / 255.0 * 0.8, Menu.Colors.TextWhite.b / 255.0 * 0.8, 0.8)
-        end
+        local selectorText = isWardrobeSelector and ("- " .. tostring(selectedIndex) .. " -") or ("< " .. selectedOption .. " >")
+        local selectorWidth = Menu.GetTextWidth(selectorText, scaledSel, smallFont)
+        local selectorX = x + width - selectorWidth - textPadX
+        local selY = itemY + (itemHeight - scaledSel) * 0.5 - 1
+        drawShadowText(selectorX, selY, selectorText, selSize, 0.92, 0.92, 0.92, 1.0, smallFont)
     end
 end
 
 function Menu.DrawCategories()
+    local categories = Menu.Categories or {}
+    local scaledPos = Menu.GetScaledPosition()
+    local scale = Menu.Scale or 1.0
+    local x = scaledPos.x
+    local bannerHeight = Menu.Banner.enabled and math.floor(Menu.Banner.height * scale + 0.5) or scaledPos.headerHeight
+    local subH = math.floor((Menu.BrandStripHeight or 24) * scale + 0.5)
+    local startY = scaledPos.y + bannerHeight + subH
+    local width = scaledPos.width
+    local itemHeight = scaledPos.itemHeight
+    local mainMenuHeight = scaledPos.mainMenuHeight
+    local mainMenuSpacing = scaledPos.mainMenuSpacing
+    local padX = scaledPos.listPadX
+    local padY = scaledPos.listPadY
+
     if Menu.OpenedCategory then
-        local category = Menu.Categories[Menu.OpenedCategory]
+        local category = categories[Menu.OpenedCategory]
         if not category or not category.hasTabs or not category.tabs then
             Menu.OpenedCategory = nil
             return
         end
 
-        local scaledPos = Menu.GetScaledPosition()
-        local x = scaledPos.x
-        local startY = scaledPos.y + scaledPos.headerHeight + (Menu.BrandStripHeight * (Menu.Scale or 1.0))
-        local width = scaledPos.width
-        local itemHeight = scaledPos.itemHeight
-        local mainMenuHeight = scaledPos.mainMenuHeight
-        local mainMenuSpacing = scaledPos.mainMenuSpacing
-
         Menu.DrawTabs(category, x, startY, width, mainMenuHeight)
 
         local currentTab = category.tabs[Menu.CurrentTab]
         if currentTab and currentTab.items then
-            local itemY = startY + mainMenuHeight + mainMenuSpacing
+            local shellY = startY + mainMenuHeight + mainMenuSpacing
             local totalItems = #currentTab.items
             local maxVisible = Menu.ItemsPerPage
+            local visibleCount = math.max(1, math.min(maxVisible, totalItems))
+            local innerListH = visibleCount * itemHeight
+            local shellH = padY + innerListH + padY
+            local lx = x + padX
+            local ly = shellY + padY
+            local lw = width - padX * 2
 
             local nonSeparatorCount = 0
             for _, item in ipairs(currentTab.items) do
@@ -997,37 +894,75 @@ function Menu.DrawCategories()
                 Menu.ItemScrollOffset = math.max(0, Menu.CurrentItem - 1)
             end
 
-            local actualVisibleCount = 0
-            for i = 1, math.min(maxVisible, totalItems) do
-                local itemIndex = i + Menu.ItemScrollOffset
-                if itemIndex <= totalItems then
-                    actualVisibleCount = actualVisibleCount + 1
-                    local item = currentTab.items[itemIndex]
-                    local itemYPos = itemY + (i - 1) * itemHeight
-                    local isSelected = (itemIndex == Menu.CurrentItem)
-                    Menu.DrawItem(x, itemYPos, width, itemHeight, item, isSelected)
+            -- Outer 3px shell + inset dark box + faint row dividers
+            Menu.DrawRect(x, shellY, width, shellH, 0.05, 0.05, 0.05, 0.96)
+            Menu.DrawRect(lx, ly, lw, innerListH, 0.02, 0.02, 0.02, 0.96)
+            if Susano and Susano.DrawLine then
+                for slot = 1, visibleCount - 1 do
+                    local lineY = ly + slot * itemHeight
+                    Susano.DrawLine(lx + 1, lineY, lx + lw - 1, lineY, 0.12, 0.12, 0.12, 0.50, 1.0)
                 end
             end
 
-            local visibleHeight = actualVisibleCount * itemHeight
+            -- Smoothly animate and draw the gliding selector BEFORE row items
+            local selectedSlot = nil
+            for i = 1, math.min(maxVisible, totalItems) do
+                local itemIndex = i + Menu.ItemScrollOffset
+                if itemIndex == Menu.CurrentItem then
+                    selectedSlot = i - 1
+                    break
+                end
+            end
+            if selectedSlot ~= nil then
+                local targetY = ly + selectedSlot * itemHeight
+                if Menu.SelectorY == 0 then Menu.SelectorY = targetY end
+                Menu.SelectorY = Menu.SelectorY + (targetY - Menu.SelectorY) * (Menu.SmoothFactor or 0.24)
+                if math.abs(Menu.SelectorY - targetY) < 0.5 then Menu.SelectorY = targetY end
+
+                if Susano and Susano.WithClipRect then
+                    Susano.WithClipRect(lx, ly, lw, innerListH, function()
+                        drawMetallicSelector(lx, Menu.SelectorY, lw, itemHeight)
+                    end)
+                else
+                    drawMetallicSelector(lx, Menu.SelectorY, lw, itemHeight)
+                end
+            end
+
+            local actualVisibleCount = 0
+            if totalItems == 0 then
+                local emptySize = 14
+                Menu.DrawText(lx + math.floor(12 * scale + 0.5), ly + (itemHeight - emptySize * scale) * 0.5 - 1, "No items", emptySize, 0.55, 0.55, 0.55, 1.0, uiFont)
+            else
+                for i = 1, math.min(maxVisible, totalItems) do
+                    local itemIndex = i + Menu.ItemScrollOffset
+                    if itemIndex <= totalItems then
+                        actualVisibleCount = actualVisibleCount + 1
+                        local item = currentTab.items[itemIndex]
+                        local itemYPos = ly + (i - 1) * itemHeight
+                        local isSelected = (itemIndex == Menu.CurrentItem)
+                        Menu.DrawItem(lx, itemYPos, lw, itemHeight, item, isSelected, true)
+                    end
+                end
+            end
+
+            -- Inset list border & top highlight
+            if Susano and Susano.DrawRect then
+                Susano.DrawRect(lx, ly, lw, innerListH, 0.28, 0.28, 0.28, 0.92, 1.0, 0.0)
+            end
+            if Susano and Susano.DrawLine then
+                Susano.DrawLine(lx, ly, lx + lw, ly, 0.56, 0.56, 0.56, 0.90, 1.0)
+            end
+
             if nonSeparatorCount > 0 then
-                Menu.DrawScrollbar(x, itemY, visibleHeight, Menu.CurrentItem, nonSeparatorCount, false, width)
+                local sbY = scaledPos.y + bannerHeight
+                local sbH = subH + mainMenuHeight + mainMenuSpacing + shellH + scaledPos.footerSpacing + scaledPos.footerHeight
+                Menu.DrawScrollbar(x, sbY, sbH, Menu.CurrentItem, nonSeparatorCount, false, width)
             end
         end
         return
     end
 
-    local scaledPos = Menu.GetScaledPosition()
-    local scale = Menu.Scale or 1.0
-    local x = scaledPos.x
-    local bannerHeight = Menu.Banner.enabled and (Menu.Banner.height * scale) or scaledPos.headerHeight
-    local startY = scaledPos.y + bannerHeight + (Menu.BrandStripHeight * scale)
-    local width = scaledPos.width
-    local itemHeight = scaledPos.itemHeight
-    local mainMenuHeight = scaledPos.mainMenuHeight
-    local mainMenuSpacing = scaledPos.mainMenuSpacing
-
-    local totalCategories = #Menu.Categories - 1
+    local totalCategories = math.max(0, #categories - 1)
     local maxVisible = Menu.ItemsPerPage
 
     if Menu.CurrentCategory > Menu.CategoryScrollOffset + maxVisible + 1 then
@@ -1036,272 +971,170 @@ function Menu.DrawCategories()
         Menu.CategoryScrollOffset = math.max(0, Menu.CurrentCategory - 2)
     end
 
-    local itemY = startY
-    
-   
-    local baseR = (Menu.Colors.HeaderPink and Menu.Colors.HeaderPink.r) and (Menu.Colors.HeaderPink.r / 255.0) or 0.58
-    local baseG = (Menu.Colors.HeaderPink and Menu.Colors.HeaderPink.g) and (Menu.Colors.HeaderPink.g / 255.0) or 0.0
-    local baseB = (Menu.Colors.HeaderPink and Menu.Colors.HeaderPink.b) and (Menu.Colors.HeaderPink.b / 255.0) or 0.83
-    
-    local gradientSteps = 40
-    local stepHeight = mainMenuHeight / gradientSteps
-    local gradStartY = itemY
-    
-    for step = 0, gradientSteps - 1 do
-        local stepY = gradStartY + (step * stepHeight)
-        local actualStepHeight = stepHeight
-        local maxY = gradStartY + mainMenuHeight
-        if stepY + actualStepHeight > maxY then
-             actualStepHeight = maxY - stepY
-        end
-        
-        local stepGradientFactor = step / (gradientSteps - 1)
-      
-        local easedFactor = stepGradientFactor * stepGradientFactor * (3.0 - 2.0 * stepGradientFactor)
-        local alpha = 0.5 + (easedFactor * 0.5)
-        
-      
-        local brightness = 1.0
-        if step < gradientSteps * 0.3 then
-            brightness = 1.0 + (0.2 * (1.0 - step / (gradientSteps * 0.3)))
-        end
-        local stepR = math.min(1.0, baseR * brightness)
-        local stepG = math.min(1.0, baseG * brightness)
-        local stepB = math.min(1.0, baseB * brightness)
-        
-        if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(x, stepY, width, actualStepHeight, stepR, stepG, stepB, alpha, 0)
-        else
-             Menu.DrawRect(x, stepY, width, actualStepHeight, math.floor(stepR*255), math.floor(stepG*255), math.floor(stepB*255), math.floor(alpha*255))
-        end
+    local tabBarY = startY
+    if Susano and Susano.DrawRectGradient then
+        Susano.DrawRectGradient(
+            x, tabBarY, width, mainMenuHeight,
+            0.09, 0.09, 0.09, 0.96,
+            0.09, 0.09, 0.09, 0.96,
+            0.04, 0.04, 0.04, 0.96,
+            0.04, 0.04, 0.04, 0.96,
+            0.0
+        )
+    else
+        Menu.DrawRect(x, tabBarY, width, mainMenuHeight, 0.06, 0.06, 0.06, 0.96)
     end
-    
-    if Menu.TopLevelTabs then
+
+    if Menu.TopLevelTabs and #Menu.TopLevelTabs > 0 then
         local tabCount = #Menu.TopLevelTabs
         local tabWidth = width / tabCount
-        
+        local selectedTabX = x + ((Menu.CurrentTopTab or 1) - 1) * tabWidth
+
+        if not Menu.TopTabSelectorX then
+            Menu.TopTabSelectorX = selectedTabX
+            Menu.TopTabSelectorWidth = tabWidth
+        end
+        local smoothSpeed = Menu.SmoothFactor or 0.24
+        Menu.TopTabSelectorX = Menu.TopTabSelectorX + (selectedTabX - Menu.TopTabSelectorX) * smoothSpeed
+        Menu.TopTabSelectorWidth = Menu.TopTabSelectorWidth + (tabWidth - Menu.TopTabSelectorWidth) * smoothSpeed
+        if math.abs(Menu.TopTabSelectorX - selectedTabX) < 0.5 then Menu.TopTabSelectorX = selectedTabX end
+        if math.abs(Menu.TopTabSelectorWidth - tabWidth) < 0.5 then Menu.TopTabSelectorWidth = tabWidth end
+
+        local drawX = Menu.TopTabSelectorX
+        local drawW = Menu.TopTabSelectorWidth
+        if Susano and Susano.DrawRectGradient then
+            Susano.DrawRectGradient(
+                drawX, tabBarY, drawW, mainMenuHeight,
+                0.24, 0.24, 0.24, 0.98,
+                0.24, 0.24, 0.24, 0.98,
+                0.14, 0.14, 0.14, 0.98,
+                0.14, 0.14, 0.14, 0.98,
+                0.0
+            )
+        else
+            Menu.DrawRect(drawX, tabBarY, drawW, mainMenuHeight, 0.20, 0.20, 0.20, 0.98)
+        end
+        if Susano and Susano.DrawLine then
+            Susano.DrawLine(x, tabBarY + mainMenuHeight - 1, x + width, tabBarY + mainMenuHeight - 1, 0.18, 0.18, 0.18, 0.95, 1.0)
+            Susano.DrawLine(drawX, tabBarY, drawX + drawW, tabBarY, 0.36, 0.36, 0.36, 0.95, 1.0)
+            Susano.DrawLine(drawX + drawW, tabBarY, drawX + drawW, tabBarY + mainMenuHeight, 0.36, 0.36, 0.36, 0.95, 1.0)
+            Susano.DrawLine(drawX, tabBarY + mainMenuHeight - 1, drawX + drawW, tabBarY + mainMenuHeight - 1, 0.78, 0.78, 0.78, 1.0, 2.0)
+        end
+
         for i, tab in ipairs(Menu.TopLevelTabs) do
             local tabX = x + (i - 1) * tabWidth
             local isSelected = (i == Menu.CurrentTopTab)
-            
-            if isSelected then
-                if not Menu.TopTabSelectorX then
-                    Menu.TopTabSelectorX = tabX
-                    Menu.TopTabSelectorWidth = tabWidth
-                end
-                
-                local smoothSpeed = Menu.SmoothFactor
-                Menu.TopTabSelectorX = Menu.TopTabSelectorX + (tabX - Menu.TopTabSelectorX) * smoothSpeed
-                Menu.TopTabSelectorWidth = Menu.TopTabSelectorWidth + (tabWidth - Menu.TopTabSelectorWidth) * smoothSpeed
-                
-                if math.abs(Menu.TopTabSelectorX - tabX) < 0.5 then Menu.TopTabSelectorX = tabX end
-                if math.abs(Menu.TopTabSelectorWidth - tabWidth) < 0.5 then Menu.TopTabSelectorWidth = tabWidth end
-                
-                local drawX = Menu.TopTabSelectorX
-                local drawWidth = Menu.TopTabSelectorWidth
-                
-                local baseR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 1.0
-                local baseG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.0
-                local baseB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 1.0
-                
-                local gradientSteps = 40
-                local stepHeight = mainMenuHeight / gradientSteps
-                local gradStartY = itemY
-                
-                for step = 0, gradientSteps - 1 do
-                    local stepY = gradStartY + (step * stepHeight)
-                    local actualStepHeight = stepHeight
-                    local maxY = gradStartY + mainMenuHeight
-                    if stepY + actualStepHeight > maxY then
-                         actualStepHeight = maxY - stepY
-                    end
-                    
-                    local stepGradientFactor = step / (gradientSteps - 1)
-                    
-                    local easedFactor = stepGradientFactor * stepGradientFactor * (3.0 - 2.0 * stepGradientFactor)
-                    local alpha = easedFactor * 0.65
-                    
-                    
-                    local brightness = 1.0
-                    if step < gradientSteps * 0.2 then
-                        brightness = 1.0 + (0.1 * (1.0 - step / (gradientSteps * 0.2)))
-                    end
-                    local stepR = math.min(1.0, baseR * brightness)
-                    local stepG = math.min(1.0, baseG * brightness)
-                    local stepB = math.min(1.0, baseB * brightness)
-                    
-                    if Susano and Susano.DrawRectFilled then
-                        Susano.DrawRectFilled(drawX, stepY, drawWidth, actualStepHeight, stepR, stepG, stepB, alpha, 0)
-                    else
-                         Menu.DrawRect(drawX, stepY, drawWidth, actualStepHeight, math.floor(stepR*255), math.floor(stepG*255), math.floor(stepB*255), math.floor(alpha*255))
-                    end
-                end
-                
-               
-                if Susano and Susano.DrawRectFilled then
-                    Susano.DrawRectFilled(drawX, itemY + mainMenuHeight - 3, drawWidth, 1, baseR * 0.5, baseG * 0.5, baseB * 0.5, 0.6, 0)
-                    Susano.DrawRectFilled(drawX, itemY + mainMenuHeight - 2, drawWidth, 2, baseR, baseG, baseB, 1.0, 0)
-                else
-                    Menu.DrawRect(drawX, itemY + mainMenuHeight - 3, drawWidth, 1, math.floor(baseR*0.5*255), math.floor(baseG*0.5*255), math.floor(baseB*0.5*255), 153)
-                    Menu.DrawRect(drawX, itemY + mainMenuHeight - 2, drawWidth, 2, math.floor(baseR*255), math.floor(baseG*255), math.floor(baseB*255), 255)
-                end
-            end
-            
-            local text = tab.name
-            local textSize = 16
-            local textWidth = 0
-            if Susano and Susano.GetTextWidth then
-                textWidth = Susano.GetTextWidth(text, textSize)
-            else
-                textWidth = string.len(text) * 9
-            end
-            
-            local textX = tabX + (tabWidth / 2) - (textWidth / 2)
-            local textY = itemY + mainMenuHeight / 2 - 7
-            
-            local r, g, b = Menu.Colors.TextWhite.r, Menu.Colors.TextWhite.g, Menu.Colors.TextWhite.b
-            if not isSelected then
-                r, g, b = 150, 150, 150
-            end
-            
-            Menu.DrawText(textX, textY, text, textSize, r/255.0, g/255.0, b/255.0, 1.0)
+            local textSize = 13
+            local scaledSize = textSize * scale
+            local textWidth = Menu.GetTextWidth(tab.name, scaledSize, smallFont)
+            local textX = tabX + (tabWidth - textWidth) * 0.5
+            local textY = tabBarY + (mainMenuHeight - scaledSize) * 0.5 - 1
+            local shade = isSelected and 0.95 or 0.72
+            drawShadowText(textX, textY, tab.name, textSize, shade, shade, shade, 1.0, smallFont)
         end
     else
-        local textY = itemY + mainMenuHeight / 2 - 7
-        local estimatedTextWidth = string.len(Menu.Categories[1].name) * 9
-        local textX = x + (width / 2) - (estimatedTextWidth / 2)
-        Menu.DrawText(textX, textY, Menu.Categories[1].name, 16, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 1.0)
+        local tabTitle = (categories[1] and categories[1].name) or "Main Menu"
+        local textSize = 13
+        local scaledSize = textSize * scale
+        local tw = Menu.GetTextWidth(tabTitle, scaledSize, smallFont)
+        local tabW = math.max(math.floor(96 * scale + 0.5), math.min(width - math.floor(16 * scale + 0.5), tw + math.floor(32 * scale + 0.5)))
+
+        if Susano and Susano.DrawRectGradient then
+            Susano.DrawRectGradient(
+                x, tabBarY, tabW, mainMenuHeight,
+                0.24, 0.24, 0.24, 0.98,
+                0.24, 0.24, 0.24, 0.98,
+                0.14, 0.14, 0.14, 0.98,
+                0.14, 0.14, 0.14, 0.98,
+                0.0
+            )
+        else
+            Menu.DrawRect(x, tabBarY, tabW, mainMenuHeight, 0.20, 0.20, 0.20, 0.98)
+        end
+        if Susano and Susano.DrawLine then
+            Susano.DrawLine(x, tabBarY, x + tabW, tabBarY, 0.36, 0.36, 0.36, 0.95, 1.0)
+            Susano.DrawLine(x + tabW, tabBarY, x + tabW, tabBarY + mainMenuHeight, 0.36, 0.36, 0.36, 0.95, 1.0)
+            Susano.DrawLine(x + tabW, tabBarY + mainMenuHeight - 1, x + width, tabBarY + mainMenuHeight - 1, 0.18, 0.18, 0.18, 0.95, 1.0)
+            Susano.DrawLine(x, tabBarY + mainMenuHeight - 1, x + tabW, tabBarY + mainMenuHeight - 1, 0.78, 0.78, 0.78, 1.0, 2.0)
+        end
+
+        drawShadowText(x + (tabW - tw) * 0.5, tabBarY + (mainMenuHeight - scaledSize) * 0.5 - 1, tabTitle, textSize, 0.95, 0.95, 0.95, 1.0, smallFont)
     end
 
-    local actualVisibleCount = 0
-    for displayIndex = 1, math.min(maxVisible, totalCategories) do
-        local categoryIndex = displayIndex + Menu.CategoryScrollOffset + 1
-        if categoryIndex <= #Menu.Categories then
-            actualVisibleCount = actualVisibleCount + 1
-            local category = Menu.Categories[categoryIndex]
-            local isSelected = (categoryIndex == Menu.CurrentCategory)
+    local visibleCount = math.max(1, math.min(maxVisible, totalCategories))
+    local shellY = tabBarY + mainMenuHeight + mainMenuSpacing
+    local innerListH = visibleCount * itemHeight
+    local shellH = padY + innerListH + padY
+    local lx = x + padX
+    local ly = shellY + padY
+    local lw = width - padX * 2
 
-            local itemY = startY + mainMenuHeight + mainMenuSpacing + (displayIndex - 1) * itemHeight
-            Menu.DrawRect(x, itemY, width, itemHeight, Menu.Colors.BackgroundDark.r, Menu.Colors.BackgroundDark.g, Menu.Colors.BackgroundDark.b, 50)
+    -- Outer 3px shell + inset dark option container
+    Menu.DrawRect(x, shellY, width, shellH, 0.05, 0.05, 0.05, 0.96)
+    Menu.DrawRect(lx, ly, lw, innerListH, 0.02, 0.02, 0.02, 0.96)
 
-            if isSelected then
-                if Menu.CategorySelectorY == 0 then
-                    Menu.CategorySelectorY = itemY
-                end
-
-                local smoothSpeed = Menu.SmoothFactor
-                Menu.CategorySelectorY = Menu.CategorySelectorY + (itemY - Menu.CategorySelectorY) * smoothSpeed
-                if math.abs(Menu.CategorySelectorY - itemY) < 0.5 then
-                    Menu.CategorySelectorY = itemY
-                end
-
-                local drawY = Menu.CategorySelectorY
-
-                local baseR = Menu.Colors.SelectedBg.r / 255.0
-                local baseG = Menu.Colors.SelectedBg.g / 255.0
-                local baseB = Menu.Colors.SelectedBg.b / 255.0
-                local darkenAmount = 0.4
-
-                local selectorX = x
-
-                if Menu.GradientType == 2 then
-                    local gradientSteps = 120
-                    local drawWidth = width - 1
-                    local stepWidth = drawWidth / gradientSteps
-                    local selectorY = drawY
-                    local selectorHeight = itemHeight
-
-                    for step = 0, gradientSteps - 1 do
-                        local stepX = x + (step * stepWidth)
-                        local actualStepWidth = stepWidth
-                        
-                        if actualStepWidth > 0 then
-                            local stepGradientFactor = step / (gradientSteps - 1)
-                           
-                            local easedFactor = stepGradientFactor < 0.5 
-                                and 4 * stepGradientFactor * stepGradientFactor * stepGradientFactor
-                                or 1 - math.pow(-2 * stepGradientFactor + 2, 3) / 2
-                            local darkenFactor = easedFactor * easedFactor
-                            local stepDarken = darkenFactor * 0.75
-
-                            local stepR = math.max(0, baseR - stepDarken)
-                            local stepG = math.max(0, baseG - stepDarken)
-                            local stepB = math.max(0, baseB - stepDarken)
-                            
-                           
-                            local brightness = 1.0
-                            if step < gradientSteps * 0.1 then
-                                brightness = 1.0 + (0.15 * (1.0 - step / (gradientSteps * 0.1)))
-                            end
-                            stepR = math.min(1.0, stepR * brightness)
-                            stepG = math.min(1.0, stepG * brightness)
-                            stepB = math.min(1.0, stepB * brightness)
-                            
-                            local alpha = 0.95
-                            if step > gradientSteps - 20 then
-                                alpha = 0.95 * (1.0 - ((step - (gradientSteps - 20)) / 20))
-                            end
-
-                            if Susano and Susano.DrawRectFilled then
-                                Susano.DrawRectFilled(stepX, selectorY, actualStepWidth, selectorHeight, stepR, stepG, stepB, alpha, 0.0)
-                            else
-                                Menu.DrawRect(stepX, selectorY, actualStepWidth, selectorHeight, stepR * 255, stepG * 255, stepB * 255, math.floor(alpha * 255))
-                            end
-                        end
-                    end
-                else
-                    local gradientSteps = 50
-                    local stepHeight = itemHeight / gradientSteps
-                    local selectorWidth = width - 1
-            
-                    for step = 0, gradientSteps - 1 do
-                        local stepY = drawY + (step * stepHeight)
-                        local actualStepHeight = math.min(stepHeight, (drawY + itemHeight) - stepY)
-                        if actualStepHeight > 0 then
-                            local stepGradientFactor = step / (gradientSteps - 1)
-                            
-                            local easedFactor = stepGradientFactor * stepGradientFactor * (3.0 - 2.0 * stepGradientFactor)
-                           
-                            local stepDarken = easedFactor * darkenAmount * 0.8
-
-                            local stepR = math.max(0, baseR - stepDarken)
-                            local stepG = math.max(0, baseG - stepDarken)
-                            local stepB = math.max(0, baseB - stepDarken)
-                            
-                           
-                            local brightness = 1.0
-                            if step < gradientSteps * 0.15 then
-                                brightness = 1.0 + (0.12 * (1.0 - step / (gradientSteps * 0.15)))
-                            end
-                            stepR = math.min(1.0, stepR * brightness)
-                            stepG = math.min(1.0, stepG * brightness)
-                            stepB = math.min(1.0, stepB * brightness)
-
-                            if Susano and Susano.DrawRectFilled then
-                                Susano.DrawRectFilled(selectorX, stepY, selectorWidth, actualStepHeight, stepR, stepG, stepB, 0.95, 0.0)
-                            else
-                                Menu.DrawRect(selectorX, stepY, selectorWidth, actualStepHeight, stepR * 255, stepG * 255, stepB * 255, 242)
-                            end
-                        end
-                    end
-                end
-
-                Menu.DrawRect(selectorX, drawY, 3, itemHeight, Menu.Colors.SelectedBg.r, Menu.Colors.SelectedBg.g, Menu.Colors.SelectedBg.b, 255)
+    if totalCategories > 0 then
+        if Susano and Susano.DrawLine then
+            for slot = 1, visibleCount - 1 do
+                local lineY = ly + slot * itemHeight
+                Susano.DrawLine(lx + 1, lineY, lx + lw - 1, lineY, 0.12, 0.12, 0.12, 0.50, 1.0)
             end
-
-            local textX = x + 16
-            local textY = itemY + itemHeight / 2 - 8
-            Menu.DrawText(textX, textY, category.name, 17, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 1.0)
-
-            local chevronX = x + width - 22
-            Menu.DrawText(chevronX, textY, ">", 17, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 1.0)
         end
+
+        -- Gliding metallic selector bar inside inset frame
+        local selectedSlot = nil
+        for displayIndex = 1, math.min(maxVisible, totalCategories) do
+            local categoryIndex = displayIndex + Menu.CategoryScrollOffset + 1
+            if categoryIndex == Menu.CurrentCategory then
+                selectedSlot = displayIndex - 1
+                break
+            end
+        end
+        if selectedSlot ~= nil then
+            local targetY = ly + selectedSlot * itemHeight
+            if Menu.CategorySelectorY == 0 then Menu.CategorySelectorY = targetY end
+            Menu.CategorySelectorY = Menu.CategorySelectorY + (targetY - Menu.CategorySelectorY) * (Menu.SmoothFactor or 0.24)
+            if math.abs(Menu.CategorySelectorY - targetY) < 0.5 then Menu.CategorySelectorY = targetY end
+
+            if Susano and Susano.WithClipRect then
+                Susano.WithClipRect(lx, ly, lw, innerListH, function()
+                    drawMetallicSelector(lx, Menu.CategorySelectorY, lw, itemHeight)
+                end)
+            else
+                drawMetallicSelector(lx, Menu.CategorySelectorY, lw, itemHeight)
+            end
+        end
+
+        local textSize = 14
+        local scaledText = textSize * scale
+        local textPadX = math.floor(12 * scale + 0.5)
+        for displayIndex = 1, math.min(maxVisible, totalCategories) do
+            local categoryIndex = displayIndex + Menu.CategoryScrollOffset + 1
+            if categoryIndex <= #categories then
+                local category = categories[categoryIndex]
+                local isSelected = (categoryIndex == Menu.CurrentCategory)
+                local rowY = ly + (displayIndex - 1) * itemHeight
+                local textY = rowY + (itemHeight - scaledText) * 0.5 - 1
+                if isSelected then
+                    drawShadowText(lx + textPadX, textY, category.name, textSize, 1.0, 1.0, 1.0, 1.0, uiFont)
+                else
+                    Menu.DrawText(lx + textPadX, textY, category.name, textSize, 0.88, 0.88, 0.88, 1.0, uiFont)
+                end
+            end
+        end
+    end
+
+    if Susano and Susano.DrawRect then
+        Susano.DrawRect(lx, ly, lw, innerListH, 0.28, 0.28, 0.28, 0.92, 1.0, 0.0)
+    end
+    if Susano and Susano.DrawLine then
+        Susano.DrawLine(lx, ly, lx + lw, ly, 0.56, 0.56, 0.56, 0.90, 1.0)
     end
 
     if totalCategories > 0 then
-        local scrollbarStartY = startY + mainMenuHeight + mainMenuSpacing
-        local visibleHeight = actualVisibleCount * itemHeight
-        Menu.DrawScrollbar(x, scrollbarStartY, visibleHeight, Menu.CurrentCategory, totalCategories, true, width)
+        local sbY = scaledPos.y + bannerHeight
+        local sbH = subH + mainMenuHeight + mainMenuSpacing + shellH + scaledPos.footerSpacing + scaledPos.footerHeight
+        Menu.DrawScrollbar(x, sbY, sbH, Menu.CurrentCategory, totalCategories, true, width)
     end
 end
 
@@ -1346,12 +1179,7 @@ end
 function Menu.DrawLoadingBar(alpha)
     if alpha <= 0 then return end
     
-    local screenWidth = 1920
-    local screenHeight = 1080
-    if Susano and Susano.GetScreenWidth and Susano.GetScreenHeight then
-        screenWidth = Susano.GetScreenWidth()
-        screenHeight = Susano.GetScreenHeight()
-    end
+    local screenWidth, screenHeight = Menu.GetScreenSize()
 
     local centerX = screenWidth / 2
     local centerY = screenHeight - 150
@@ -1375,15 +1203,10 @@ function Menu.DrawLoadingBar(alpha)
 
     if loadingText ~= "" then
         local textSize = 18
-        local textWidth = 0
-        if Susano and Susano.GetTextWidth then
-            textWidth = Susano.GetTextWidth(loadingText, textSize)
-        else
-            textWidth = string.len(loadingText) * 10
-        end
+        local textWidth = Menu.GetTextWidth(loadingText, textSize)
         local textX = centerX - (textWidth / 2)
         local textY = centerY - radius - 40
-        Menu.DrawText(textX, textY, loadingText, textSize, 1.0, 1.0, 1.0, 1.0 * alpha)
+        Menu.DrawText(textX, textY, loadingText, textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
     end
 
     local segments = 90
@@ -1434,124 +1257,88 @@ function Menu.DrawLoadingBar(alpha)
 
     local percentText = string.format("%.0f%%", Menu.LoadingProgress)
     local percentTextSize = 16
-    local percentTextWidth = 0
-    if Susano and Susano.GetTextWidth then
-        percentTextWidth = Susano.GetTextWidth(percentText, percentTextSize)
-    else
-        percentTextWidth = string.len(percentText) * 9
-    end
+    local percentTextWidth = Menu.GetTextWidth(percentText, percentTextSize)
     local percentTextX = centerX - (percentTextWidth / 2)
     local percentTextY = centerY - (percentTextSize / 2)
-    Menu.DrawText(percentTextX, percentTextY, percentText, percentTextSize, 1.0, 1.0, 1.0, 1.0 * alpha)
+    Menu.DrawText(percentTextX, percentTextY, percentText, percentTextSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
 end
 
 function Menu.DrawFooter()
+    local categories = Menu.Categories or {}
     local scaledPos = Menu.GetScaledPosition()
     local scale = Menu.Scale or 1.0
     local x = scaledPos.x
-    local footerY
-    local totalHeight
-    
-    local bannerHeight = Menu.Banner.enabled and (Menu.Banner.height * scale) or scaledPos.headerHeight
+    local bannerHeight = Menu.Banner.enabled and math.floor(Menu.Banner.height * scale + 0.5) or scaledPos.headerHeight
+    local subH = math.floor((Menu.BrandStripHeight or 24) * scale + 0.5)
+    local padY = scaledPos.listPadY
+
+    local innerListH = 0
+    local displayIndex = 1
+    local totalItems = 1
 
     if Menu.OpenedCategory then
-        local category = Menu.Categories[Menu.OpenedCategory]
+        local category = categories[Menu.OpenedCategory]
         if category and category.hasTabs and category.tabs then
             local currentTab = category.tabs[Menu.CurrentTab]
             if currentTab and currentTab.items then
-                local maxVisible = Menu.ItemsPerPage
-                local totalItems = #currentTab.items
-                local visibleItems = math.min(maxVisible, totalItems)
-                totalHeight = bannerHeight + (Menu.BrandStripHeight * scale) + scaledPos.mainMenuHeight + scaledPos.mainMenuSpacing + (visibleItems * scaledPos.itemHeight)
-            else
-                totalHeight = bannerHeight + (Menu.BrandStripHeight * scale) + scaledPos.mainMenuHeight + scaledPos.mainMenuSpacing
+                local visibleItems = math.max(1, math.min(Menu.ItemsPerPage, #currentTab.items))
+                innerListH = visibleItems * scaledPos.itemHeight
+                totalItems = #currentTab.items
+                displayIndex = (totalItems > 0) and Menu.CurrentItem or 0
             end
-        else
-            totalHeight = bannerHeight + (Menu.BrandStripHeight * scale) + scaledPos.mainMenuHeight + scaledPos.mainMenuSpacing
         end
     else
-        local maxVisible = Menu.ItemsPerPage
-        local totalCategories = #Menu.Categories - 1
-        local visibleCategories = math.min(maxVisible, totalCategories)
-        totalHeight = bannerHeight + (Menu.BrandStripHeight * scale) + scaledPos.mainMenuHeight + scaledPos.mainMenuSpacing + (visibleCategories * scaledPos.itemHeight)
+        local totalCategories = math.max(0, #categories - 1)
+        local visibleCategories = math.max(1, math.min(Menu.ItemsPerPage, totalCategories))
+        innerListH = visibleCategories * scaledPos.itemHeight
+        displayIndex = math.max(1, Menu.CurrentCategory - 1)
+        totalItems = math.max(1, totalCategories)
     end
 
-    footerY = scaledPos.y + totalHeight + scaledPos.footerSpacing
+    local shellH = padY + innerListH + padY
+    local totalTopHeight = bannerHeight + subH + scaledPos.mainMenuHeight + scaledPos.mainMenuSpacing + shellH
+    local footerY = scaledPos.y + totalTopHeight + scaledPos.footerSpacing
     local footerWidth = scaledPos.width
     local footerHeight = scaledPos.footerHeight
-    local footerRounding = scaledPos.footerRadius
 
-    if Susano and Susano.DrawRectFilled then
-        Susano.DrawRectFilled(x, footerY, footerWidth, footerHeight,
-            0.025, 0.03, 0.04, 0.65,
-            footerRounding)
+    if Susano and Susano.DrawRectGradient then
+        Susano.DrawRectGradient(
+            x, footerY, footerWidth, footerHeight,
+            0.16, 0.16, 0.16, 0.97,
+            0.16, 0.16, 0.16, 0.97,
+            0.08, 0.08, 0.08, 0.97,
+            0.08, 0.08, 0.08, 0.97,
+            0.0
+        )
     else
-        Menu.DrawRoundedRect(x, footerY, footerWidth, footerHeight, 7, 9, 13, 166, footerRounding)
+        Menu.DrawRect(x, footerY, footerWidth, footerHeight, 0.12, 0.12, 0.12, 0.97)
+    end
+    if Susano and Susano.DrawLine then
+        Susano.DrawLine(x, footerY, x + footerWidth, footerY, 0.36, 0.36, 0.36, 0.95, 1.0)
     end
 
-    local footerPadding = 15 * scale
+    local footerPadding = math.floor(10 * scale + 0.5)
     local footerSize = 13
     local scaledFooterSize = footerSize * scale
-    local footerTextY = footerY + (footerHeight / 2) - (scaledFooterSize / 2) + (1 * scale)
+    local footerTextY = footerY + (footerHeight - scaledFooterSize) * 0.5 - 1
 
     local footerText = "Build 603573"
-    local currentX = x + footerPadding
-
-    local textWidth = 0
-    if Susano and Susano.GetTextWidth then
-        textWidth = Susano.GetTextWidth(footerText, scaledFooterSize)
-    else
-        textWidth = string.len(footerText) * 8 * scale
-    end
-
-    Menu.DrawText(currentX, footerTextY, footerText, footerSize, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 1.0)
-
-    local displayIndex
-    local totalItems
-
-    if Menu.OpenedCategory then
-        local category = Menu.Categories[Menu.OpenedCategory]
-        if category and category.hasTabs and category.tabs then
-            local currentTab = category.tabs[Menu.CurrentTab]
-            if currentTab and currentTab.items then
-                displayIndex = Menu.CurrentItem
-                totalItems = #currentTab.items
-            else
-                displayIndex = 1
-                totalItems = 1
-            end
-        else
-            displayIndex = 1
-            totalItems = 1
-        end
-    else
-        displayIndex = Menu.CurrentCategory - 1
-        if displayIndex < 1 then displayIndex = 1 end
-        totalItems = #Menu.Categories - 1
-    end
+    drawShadowText(x + footerPadding, footerTextY, footerText, footerSize, 0.90, 0.90, 0.90, 1.0, smallFont)
 
     local posText = string.format("%d/%d", displayIndex, totalItems)
+    local posWidth = Menu.GetTextWidth(posText, scaledFooterSize, smallFont)
+    drawShadowText(x + footerWidth - posWidth - footerPadding, footerTextY, posText, footerSize, 0.92, 0.92, 0.92, 1.0, smallFont)
 
-    local posWidth = 0
-    if Susano and Susano.GetTextWidth then
-        posWidth = Susano.GetTextWidth(posText, scaledFooterSize)
-    else
-        posWidth = string.len(posText) * 8 * scale
+    local fullPanelH = (footerY + footerHeight) - scaledPos.y
+    if Susano and Susano.DrawRect then
+        Susano.DrawRect(x, scaledPos.y, footerWidth, fullPanelH, 0.18, 0.18, 0.18, 0.95, 1.0, 0.0)
     end
-
-    local posX = x + footerWidth - posWidth - footerPadding
-    Menu.DrawText(posX, footerTextY, posText, footerSize, Menu.Colors.TextWhite.r / 255.0, Menu.Colors.TextWhite.g / 255.0, Menu.Colors.TextWhite.b / 255.0, 1.0)
 end
 
 function Menu.DrawKeySelector(alpha)
     if alpha <= 0 then return end
 
-    local screenWidth = 1920
-    local screenHeight = 1080
-    if Susano and Susano.GetScreenWidth and Susano.GetScreenHeight then
-        screenWidth = Susano.GetScreenWidth()
-        screenHeight = Susano.GetScreenHeight()
-    end
+    local screenWidth, screenHeight = Menu.GetScreenSize()
 
     local padding = 15
     local cornerRadius = 8
@@ -1586,19 +1373,19 @@ function Menu.DrawKeySelector(alpha)
     local title = "KEYBIND"
     local titleX = startX + padding
     local titleY = startY + padding - 2
-    Menu.DrawText(titleX - 1, titleY - 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(titleX + 1, titleY - 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(titleX - 1, titleY + 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(titleX + 1, titleY + 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(titleX, titleY, title, textSize, 1.0, 1.0, 1.0, 1.0 * alpha)
+    Menu.DrawText(titleX - 1, titleY - 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(titleX + 1, titleY - 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(titleX - 1, titleY + 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(titleX + 1, titleY + 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(titleX, titleY, title, textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
 
     local barY = startY + headerHeight
     local barLabel = "Choose a key"
     local barLabelSize = 12
-    local barLabelW = Susano and Susano.GetTextWidth and Susano.GetTextWidth(barLabel, barLabelSize) or (string.len(barLabel) * 7)
+    local barLabelW = Menu.GetTextWidth(barLabel, barLabelSize)
     local barLabelX = startX + (width / 2) - (barLabelW / 2)
     local barLabelY = barY - barLabelSize - 4
-    Menu.DrawText(barLabelX, barLabelY, barLabel, barLabelSize, 0.9, 0.9, 0.9, 1.0 * alpha)
+    Menu.DrawText(barLabelX, barLabelY, barLabel, barLabelSize, 0.9, 0.9, 0.9, 1.0 * alpha, nil, true)
 
     if Susano and Susano.DrawRectFilled then
         Susano.DrawRectFilled(startX + padding, barY, width - 2 * padding, barHeight, menuR, menuG, menuB, 1.0 * alpha, 0)
@@ -1610,11 +1397,11 @@ function Menu.DrawKeySelector(alpha)
     local textX = startX + padding
     local textY = rowY + (lineHeight / 2) - (textSize / 2)
 
-    Menu.DrawText(textX - 1, textY - 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(textX + 1, textY - 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(textX - 1, textY + 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(textX + 1, textY + 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(textX, textY, rowText, textSize, 1.0, 1.0, 1.0, 1.0 * alpha)
+    Menu.DrawText(textX - 1, textY - 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(textX + 1, textY - 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(textX - 1, textY + 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(textX + 1, textY + 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(textX, textY, rowText, textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
 
     local boxSize = 34
     local boxX = startX + width - padding - boxSize
@@ -1626,8 +1413,8 @@ function Menu.DrawKeySelector(alpha)
     end
 
     local keySize = 18
-    local keyW = Susano and Susano.GetTextWidth and Susano.GetTextWidth(keyName, keySize) or (string.len(keyName) * 9)
-    Menu.DrawText(math.floor(boxX + (boxSize / 2) - (keyW / 2)), math.floor(boxY + (boxSize / 2) - (keySize / 2)), keyName, keySize, 1.0, 1.0, 1.0, 1.0 * alpha)
+    local keyW = Menu.GetTextWidth(keyName, keySize)
+    Menu.DrawText(math.floor(boxX + (boxSize / 2) - (keyW / 2)), math.floor(boxY + (boxSize / 2) - (keySize / 2)), keyName, keySize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
 end
 
 function Menu.DrawKeybindsInterface(alpha)
@@ -1635,15 +1422,10 @@ function Menu.DrawKeybindsInterface(alpha)
         return
     end
 
-    local screenWidth = 1920
-    local screenHeight = 1080
-    if Susano and Susano.GetScreenWidth and Susano.GetScreenHeight then
-        screenWidth = Susano.GetScreenWidth()
-        screenHeight = Susano.GetScreenHeight()
-    end
+    local screenWidth, screenHeight = Menu.GetScreenSize()
 
     local activeBinds = {}
-    for _, cat in ipairs(Menu.Categories) do
+    for _, cat in ipairs(Menu.Categories or {}) do
         if cat.hasTabs and cat.tabs then
             for _, tab in ipairs(cat.tabs) do
                 if tab.items then
@@ -1676,12 +1458,7 @@ function Menu.DrawKeybindsInterface(alpha)
     for _, bind in ipairs(activeBinds) do
         local status = bind.isActive and "on" or "off"
         local text = bind.name .. " (" .. bind.keyName .. ") [" .. status .. "]"
-        local textWidth = 0
-        if Susano and Susano.GetTextWidth then
-            textWidth = Susano.GetTextWidth(text, textSize)
-        else
-            textWidth = string.len(text) * 8
-        end
+        local textWidth = Menu.GetTextWidth(text, textSize)
         if textWidth > maxWidth then
             maxWidth = textWidth
         end
@@ -1707,11 +1484,11 @@ function Menu.DrawKeybindsInterface(alpha)
 
     local textX = startX + padding
     local textY = startY + padding
-    Menu.DrawText(textX - 1, textY - 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(textX + 1, textY - 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(textX - 1, textY + 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(textX + 1, textY + 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-    Menu.DrawText(textX, textY, "keybind", textSize, 1.0, 1.0, 1.0, 1.0 * alpha)
+    Menu.DrawText(textX - 1, textY - 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(textX + 1, textY - 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(textX - 1, textY + 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(textX + 1, textY + 1, "keybind", textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(textX, textY, "keybind", textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
 
     local barY = startY + headerHeight
     if Susano and Susano.DrawRectFilled then
@@ -1732,11 +1509,11 @@ function Menu.DrawKeybindsInterface(alpha)
         local bindTextX = startX + padding
         local bindTextY = currentY + (i - 1) * lineHeight
 
-        Menu.DrawText(bindTextX - 1, bindTextY - 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-        Menu.DrawText(bindTextX + 1, bindTextY - 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-        Menu.DrawText(bindTextX - 1, bindTextY + 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-        Menu.DrawText(bindTextX + 1, bindTextY + 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha)
-        Menu.DrawText(bindTextX, bindTextY, text, textSize, 1.0, 1.0, 1.0, 1.0 * alpha)
+        Menu.DrawText(bindTextX - 1, bindTextY - 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+        Menu.DrawText(bindTextX + 1, bindTextY - 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+        Menu.DrawText(bindTextX - 1, bindTextY + 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+        Menu.DrawText(bindTextX + 1, bindTextY + 1, text, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
+        Menu.DrawText(bindTextX, bindTextY, text, textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
     end
 end
 
@@ -1753,262 +1530,89 @@ for i = 1, 80 do
 end
 
 function Menu.GetLayoutSegments()
+    local categories = Menu.Categories or {}
     local segments = {}
     local scaledPos = Menu.GetScaledPosition()
     local scale = Menu.Scale or 1.0
-    local x = scaledPos.x
     local startY = scaledPos.y
-    local width = scaledPos.width
-    
-    local bannerHeight = Menu.Banner.enabled and (Menu.Banner.height * scale) or scaledPos.headerHeight
-    local headerH = bannerHeight
+
+    local bannerHeight = Menu.Banner.enabled and math.floor(Menu.Banner.height * scale + 0.5) or scaledPos.headerHeight
+    local subH = math.floor((Menu.BrandStripHeight or 24) * scale + 0.5)
     local menuBarH = scaledPos.mainMenuHeight
     local spacing = scaledPos.mainMenuSpacing
     local itemH = scaledPos.itemHeight
+    local padY = scaledPos.listPadY
     local footerSpacing = scaledPos.footerSpacing
     local footerH = scaledPos.footerHeight
-    
-    local topSegmentH = headerH + (Menu.BrandStripHeight * scale) + menuBarH
-    
-    local menuBarY = startY + headerH + (Menu.BrandStripHeight * scale)
-    local menuBarSegmentH = menuBarH
-    table.insert(segments, {y = menuBarY, h = menuBarSegmentH})
-    
-    local itemsY = startY + topSegmentH + spacing
+
+    local menuBarY = startY + bannerHeight + subH
+    table.insert(segments, { y = menuBarY, h = menuBarH })
+
+    local shellY = menuBarY + menuBarH + spacing
     local itemsH = 0
-    
+
     if Menu.OpenedCategory then
-        local category = Menu.Categories[Menu.OpenedCategory]
+        local category = categories[Menu.OpenedCategory]
         if category and category.hasTabs and category.tabs then
             local currentTab = category.tabs[Menu.CurrentTab]
             if currentTab and currentTab.items then
-                local maxVisible = Menu.ItemsPerPage
-                local totalItems = #currentTab.items
-                local visibleItems = math.min(maxVisible, totalItems)
+                local visibleItems = math.max(1, math.min(Menu.ItemsPerPage, #currentTab.items))
                 itemsH = visibleItems * itemH
             end
         end
     else
-        local maxVisible = Menu.ItemsPerPage
-        local totalCategories = #Menu.Categories - 1
-        local visibleCategories = math.min(maxVisible, totalCategories)
+        local totalCategories = math.max(0, #categories - 1)
+        local visibleCategories = math.max(1, math.min(Menu.ItemsPerPage, totalCategories))
         itemsH = visibleCategories * itemH
     end
-    
-    if itemsH > 0 then
-        table.insert(segments, {y = itemsY, h = itemsH})
-    end
-    
-    local footerY = itemsY + itemsH + footerSpacing
-    table.insert(segments, {y = footerY, h = footerH})
-    
-    -- One continuous frame: include the footer in the panel height.
+
+    local shellH = padY + itemsH + padY
+    table.insert(segments, { y = shellY + padY, h = itemsH })
+
+    local footerY = shellY + shellH + footerSpacing
+    table.insert(segments, { y = footerY, h = footerH })
+
     local fullHeight = (footerY + footerH) - startY
-    
     return segments, fullHeight
 end
 
 function Menu.DrawBackground()
     local scaledPos = Menu.GetScaledPosition()
+    local scale = Menu.Scale or 1.0
     local x = scaledPos.x
     local y = scaledPos.y
     local width = scaledPos.width
-    
+
     local segments, fullHeight = Menu.GetLayoutSegments()
+    local bannerHeight = Menu.Banner.enabled and math.floor(Menu.Banner.height * scale + 0.5) or scaledPos.headerHeight
 
-    local r = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) or 148
-    local g = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) or 0
-    local b = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) or 211
+    -- Soft ambient drop shadow behind the main menu and scrollbar
+    drawSoftShadow(x, y, width, fullHeight)
 
-    -- Exact-fit frame: no offset bevels or shadows extending past the boxes.
-    local panelHeight = fullHeight
-    Menu.DrawRect(x, y, width, panelHeight, 17, 20, 26, 185)
-    Menu.DrawRect(x, y, width, 1, 205, 215, 230, 105)
-    Menu.DrawRect(x, y, 1, panelHeight, 205, 215, 230, 85)
-    Menu.DrawRect(x + width - 1, y, 1, panelHeight, 145, 155, 170, 85)
-    Menu.DrawRect(x, y + panelHeight - 1, width, 1, 145, 155, 170, 145)
-    
-    local startY = scaledPos.y
-    local scale = Menu.Scale or 1.0
-    local bannerHeight = Menu.Banner.enabled and (Menu.Banner.height * scale) or scaledPos.headerHeight
-    local headerH = bannerHeight
-    local menuBarH = scaledPos.mainMenuHeight
-    local spacing = scaledPos.mainMenuSpacing
-    local itemH = scaledPos.itemHeight
-    
-    local itemsY = 0
-    local itemsH = 0
-    
-    if Menu.OpenedCategory then
-        itemsY = startY + headerH + (Menu.BrandStripHeight * scale) + menuBarH + spacing
-        
-        local category = Menu.Categories[Menu.OpenedCategory]
-        if category and category.hasTabs and category.tabs then
-            local currentTab = category.tabs[Menu.CurrentTab]
-            if currentTab and currentTab.items then
-                local maxVisible = Menu.ItemsPerPage
-                local totalItems = #currentTab.items
-                local visibleItems = math.min(maxVisible, totalItems)
-                itemsH = visibleItems * itemH
-            end
-        end
-    else
-        itemsY = startY + headerH + (Menu.BrandStripHeight * scale) + menuBarH + spacing
-        
-        local maxVisible = Menu.ItemsPerPage
-        local totalCategories = #Menu.Categories - 1
-        local visibleCategories = math.min(maxVisible, totalCategories)
-        itemsH = visibleCategories * itemH
-    end
-    
-    local itemsEndY = itemsY + itemsH
-    
-  
-    local menuBarY = startY + headerH + (Menu.BrandStripHeight * scale)
-    local menuBarEndY = menuBarY + menuBarH
-    
-    for i, seg in ipairs(segments) do
-        if i == #segments then
-            break
-        end
-        
-        if seg.y >= itemsEndY then
-            break
-        end
-        
-       
-      
-        if seg.y < menuBarY then
-          
-            local offset = menuBarY - seg.y
-            if offset >= seg.h then
-                
-            else
-               
-                seg = {y = menuBarY, h = seg.h - offset}
-            end
-        end
-        
-      
-        if seg.y < menuBarY or seg.h <= 0 then
-            
-        else
-        local segSteps = math.ceil(seg.h / 2)
-        
-        for i = 0, segSteps - 1 do
-            local localY = i * 2
-            local drawH = 2
-            if localY + drawH > seg.h then drawH = seg.h - localY end
-            
-            local currentY = seg.y + localY
-                
-              
-                if currentY < menuBarY then
-                    
-                    local adjust = menuBarY - currentY
-                    if adjust >= drawH then
-                       
-                    else
-                        currentY = menuBarY
-                        drawH = drawH - adjust
-                    end
-                end
-            
-            
-            if currentY >= menuBarEndY and currentY < itemsY then
-               
-            else
-                if currentY >= itemsEndY then
-                    break
-                end
-                if currentY + drawH > itemsEndY then
-                    drawH = itemsEndY - currentY
-                    if drawH <= 0 then
-                        break
-                    end
-                end
-                
-               
-                local isTabArea = false
-                if currentY >= menuBarY and currentY < menuBarEndY then
-                    isTabArea = true
-                end
-                
-                
-                local backgroundAlpha = 0.48
-                
-               
-                if isTabArea then
-                    backgroundAlpha = 0.58
-                else
-                   
-                    local blackBackgroundItem = nil
-                    if Menu.Categories then
-                        for _, cat in ipairs(Menu.Categories) do
-                            if cat.name == "Settings" and cat.tabs then
-                                for _, tab in ipairs(cat.tabs) do
-                                    if tab.name == "General" and tab.items then
-                                        for _, item in ipairs(tab.items) do
-                                            if item.name == "Black Background" then
-                                                blackBackgroundItem = item
-                                                break
-                                            end
-                                        end
-                                    end
-                                end
-                            end
-                        end
-                    end
-                    
-                    if blackBackgroundItem and blackBackgroundItem.value == false then
-                        backgroundAlpha = 0.24
-                    else
-                        backgroundAlpha = 0.48
-                    end
-                end
-
-                if Susano and Susano.DrawRectFilled then
-                    Susano.DrawRectFilled(x, currentY, width, drawH, 0.0, 0.0, 0.0, backgroundAlpha, 0)
-                else
-                    Menu.DrawRect(x, currentY, width, drawH, 0, 0, 0, math.floor(backgroundAlpha * 255))
-                end
-            end
-        end
-        end
+    local sbX = (Menu.ScrollbarPosition == 2) and (x + width + scaledPos.scrollbarPadding) or (x - scaledPos.scrollbarWidth - scaledPos.scrollbarPadding)
+    local sbY = y + bannerHeight
+    local sbH = fullHeight - bannerHeight
+    if sbH > 0 then
+        drawSoftShadow(sbX, sbY, scaledPos.scrollbarWidth, sbH)
     end
 
     if Menu.ShowSnowflakes then
         for _, p in ipairs(Menu.Particles) do
             p.y = p.y + p.speedY
             p.x = p.x + p.speedX
-
             if p.y > 1.0 then
                 p.y = 0
                 p.x = math.random(0, 100) / 100
                 p.speedY = math.random(20, 100) / 10000
                 p.speedX = math.random(-20, 20) / 10000
             end
-
             local pX = x + (p.x * width)
             local pY = y + (p.y * fullHeight)
-            
-            local isVisible = false
             for i, seg in ipairs(segments) do
-                if i == #segments then
+                if i < #segments and pY >= seg.y and pY <= seg.y + seg.h then
+                    local alpha = math.random(100, 200) / 255.0
+                    Menu.DrawRect(pX, pY, p.size, p.size, 1.0, 1.0, 1.0, alpha)
                     break
-                end
-                if pY >= seg.y and pY <= seg.y + seg.h then
-                    isVisible = true
-                    break
-                end
-            end
-            
-            if isVisible then
-                 local alpha = math.random(100, 200)
-                 if Susano and Susano.DrawRectFilled then
-                    Susano.DrawRectFilled(pX, pY, p.size, p.size, 1.0, 1.0, 1.0, alpha/255, 0)
-                else
-                    Menu.DrawRect(pX, pY, p.size, p.size, 255, 255, 255, alpha)
                 end
             end
         end
@@ -2017,7 +1621,7 @@ end
 
 
 function Menu.Render()
-    if Menu.TopLevelTabs and not Menu.Categories then
+    if Menu.TopLevelTabs and (not Menu.Categories or Menu._usingDefaultCategories) then
         Menu.UpdateCategoriesFromTopTab()
     end
 
@@ -2337,17 +1941,14 @@ function Menu.HandleInput()
 
     if Menu.EditorMode then
         -- Q moves the menu left; E moves it right. No mouse or arrow-key movement.
-        local screenW = 1920
-        if Susano and Susano.GetScreenWidth then
-            screenW = Susano.GetScreenWidth()
-        end
+        local screenW = Menu.GetScreenSize()
 
         local moveSpeed = 8.0
         if Menu.IsKeyJustPressed(0x51) then
             Menu.Position.x = math.max(0, Menu.Position.x - moveSpeed)
         end
         if Menu.IsKeyJustPressed(0x45) then
-            Menu.Position.x = math.min(screenW - Menu.Position.width, Menu.Position.x + moveSpeed)
+            Menu.Position.x = math.min(screenW - Menu.GetScaledPosition().width, Menu.Position.x + moveSpeed)
         end
         return
     end
@@ -2471,6 +2072,7 @@ function Menu.HandleInput()
                                     Menu.SmoothFactor = selectedItem.value / 100.0
                                 elseif selectedItem.name == "Menu Size" then
                                     Menu.Scale = selectedItem.value / 100.0
+                                    Menu.ApplyMenuSide(Menu.MenuSide)
                                 end
                                 if selectedItem.onClick then selectedItem.onClick(selectedItem.value) end
                             elseif selectedItem.type == "toggle" and selectedItem.hasSlider then
@@ -2508,21 +2110,7 @@ function Menu.HandleInput()
                                     end
                                 end
                                 selectedItem.selected = currentIndex
-
-                                if selectedItem.name == "Menu Theme" and selectedItem.options then
-                                    local theme = selectedItem.options[currentIndex]
-                                    Menu.ApplyTheme(theme)
-                                elseif selectedItem.name == "Gradient" and selectedItem.options then
-                                    local gradientVal = selectedItem.options[currentIndex]
-                                    Menu.GradientType = tonumber(gradientVal) or 1
-                                elseif selectedItem.name == "Scroll Bar Position" and selectedItem.options then
-                                    local pos = selectedItem.options[currentIndex]
-                                    if pos == "Left" then
-                                        Menu.ScrollbarPosition = 1
-                                    elseif pos == "Right" then
-                                        Menu.ScrollbarPosition = 2
-                                    end
-                                end
+                                applySelectorSetting(selectedItem)
 
                             end
                         end
@@ -2541,6 +2129,7 @@ function Menu.HandleInput()
                                     Menu.SmoothFactor = selectedItem.value / 100.0
                                 elseif selectedItem.name == "Menu Size" then
                                     Menu.Scale = selectedItem.value / 100.0
+                                    Menu.ApplyMenuSide(Menu.MenuSide)
                                 end
                                 if selectedItem.onClick then selectedItem.onClick(selectedItem.value) end
                             elseif selectedItem.type == "toggle" and selectedItem.hasSlider then
@@ -2578,21 +2167,7 @@ function Menu.HandleInput()
                                     end
                                 end
                                 selectedItem.selected = currentIndex
-
-                                if selectedItem.name == "Menu Theme" and selectedItem.options then
-                                    local theme = selectedItem.options[currentIndex]
-                                    Menu.ApplyTheme(theme)
-                                elseif selectedItem.name == "Gradient" and selectedItem.options then
-                                    local gradientVal = selectedItem.options[currentIndex]
-                                    Menu.GradientType = tonumber(gradientVal) or 1
-                                elseif selectedItem.name == "Scroll Bar Position" and selectedItem.options then
-                                    local pos = selectedItem.options[currentIndex]
-                                    if pos == "Left" then
-                                        Menu.ScrollbarPosition = 1
-                                    elseif pos == "Right" then
-                                        Menu.ScrollbarPosition = 2
-                                    end
-                                end
+                                applySelectorSetting(selectedItem)
 
                             end
                         end
@@ -2622,6 +2197,10 @@ function Menu.HandleInput()
                         end
                         if item.onClick then item.onClick() end
                     elseif item.type == "selector" then
+                        if (item.name == "Menu Position" or item.name == "Vertical Position" or item.name == "Scroll Bar Position") and item.options and #item.options > 0 then
+                            item.selected = ((item.selected or 1) % #item.options) + 1
+                            applySelectorSetting(item)
+                        end
                         if item.onClick then
                              local option = (item.options and item.options[item.selected]) or nil
                              item.onClick(item.selected, option)
@@ -2631,6 +2210,9 @@ function Menu.HandleInput()
             end
         end
     else
+        if not Menu.Categories or #Menu.Categories < 2 then
+            return
+        end
         if Susano and Susano.GetAsyncKeyState then
             local upDown, upPressed = Susano.GetAsyncKeyState(0x26)
             local downDown, downPressed = Susano.GetAsyncKeyState(0x28)
@@ -2740,12 +2322,7 @@ end
 function Menu.DrawInputWindow()
     if not Menu.InputOpen then return end
     
-    local screenWidth = 1920
-    local screenHeight = 1080
-    if Susano and Susano.GetScreenWidth and Susano.GetScreenHeight then
-        screenWidth = Susano.GetScreenWidth()
-        screenHeight = Susano.GetScreenHeight()
-    end
+    local screenWidth, screenHeight = Menu.GetScreenSize()
     
     if Susano and Susano.DrawRectFilled then
         Susano.DrawRectFilled(0, 0, screenWidth, screenHeight, 0, 0, 0, 0.6, 0)
@@ -2776,17 +2353,12 @@ function Menu.DrawInputWindow()
     
     local titleText = Menu.InputTitle or "Input"
     local titleSize = 20
-    local titleWidth = 0
-    if Susano and Susano.GetTextWidth then
-        titleWidth = Susano.GetTextWidth(titleText, titleSize)
-    else
-        titleWidth = string.len(titleText) * 10
-    end
+    local titleWidth = Menu.GetTextWidth(titleText, titleSize)
     local titleX = x + (width / 2) - (titleWidth / 2)
-    Menu.DrawText(titleX, y + 15, titleText, titleSize, 1.0, 1.0, 1.0, 1.0)
+    Menu.DrawText(titleX, y + 15, titleText, titleSize, 1.0, 1.0, 1.0, 1.0, nil, true)
     
     local subText = Menu.InputSubtitle or "Enter text below:"
-    Menu.DrawText(x + 20, y + 45, subText, 14, 0.7, 0.7, 0.7, 1.0)
+    Menu.DrawText(x + 20, y + 45, subText, 14, 0.7, 0.7, 0.7, 1.0, nil, true)
     
     local boxW = width - 40
     local boxH = 30
@@ -2810,7 +2382,7 @@ function Menu.DrawInputWindow()
         displayText = "..." .. string.sub(displayText, -maxDisplayChars)
     end
     
-    Menu.DrawText(boxX + 10, boxY + 5, displayText, 16, 1.0, 1.0, 1.0, 1.0)
+    Menu.DrawText(boxX + 10, boxY + 5, displayText, 16, 1.0, 1.0, 1.0, 1.0, nil, true)
     
     if Susano and Susano.GetAsyncKeyState then
          if Menu.IsKeyJustPressed(0x0D) then
