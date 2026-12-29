@@ -2346,113 +2346,18 @@ function Menu.HandleInput()
     end
 
     if Menu.EditorMode then
-        -- Menu placement is controlled only with Q and E while Editor Mode is on.
+        -- Q moves the menu left; E moves it right. No mouse or arrow-key movement.
         local screenW = 1920
         if Susano and Susano.GetScreenWidth then
             screenW = Susano.GetScreenWidth()
         end
 
         local moveSpeed = 8.0
-        if Menu.IsKeyJustPressed(0x51) then -- Q: move left
+        if Menu.IsKeyJustPressed(0x51) then
             Menu.Position.x = math.max(0, Menu.Position.x - moveSpeed)
         end
-        if Menu.IsKeyJustPressed(0x45) then -- E: move right
+        if Menu.IsKeyJustPressed(0x45) then
             Menu.Position.x = math.min(screenW - Menu.Position.width, Menu.Position.x + moveSpeed)
-        end
-        return
-    end
-
-    if Menu.OpenedCategory then
-                local category = Menu.Categories[Menu.OpenedCategory]
-                if category and category.hasTabs and category.tabs then
-                    local currentTab = category.tabs[Menu.CurrentTab]
-                    if currentTab and currentTab.items then
-                        local maxVisible = Menu.ItemsPerPage
-                        local totalItems = #currentTab.items
-                        local visibleItems = math.min(maxVisible, totalItems)
-                        totalHeight = totalHeight + Menu.Position.mainMenuHeight + Menu.Position.mainMenuSpacing + (visibleItems * Menu.Position.itemHeight)
-                    else
-                        totalHeight = totalHeight + Menu.Position.mainMenuHeight + Menu.Position.mainMenuSpacing
-                    end
-                else
-                    totalHeight = totalHeight + Menu.Position.mainMenuHeight + Menu.Position.mainMenuSpacing
-                end
-            else
-                local maxVisible = Menu.ItemsPerPage
-                local totalCategories = #Menu.Categories - 1
-                local visibleCategories = math.min(maxVisible, totalCategories)
-                totalHeight = totalHeight + Menu.Position.mainMenuHeight + Menu.Position.mainMenuSpacing + (visibleCategories * Menu.Position.itemHeight)
-            end
-            totalHeight = totalHeight + Menu.Position.footerSpacing + Menu.Position.footerHeight
-            
-            local isOverMenu = (mouseX >= menuX and mouseX <= menuX + menuWidth and 
-                               mouseY >= menuY and mouseY <= menuY + totalHeight)
-            
-            local wasMouseDown = Menu.KeyStates[0x01] or false
-            
-            if leftMouseDown then
-                if not wasMouseDown and isOverMenu then
-                    Menu.EditorDragging = true
-                    Menu.EditorDragOffsetX = mouseX - menuX
-                    Menu.EditorDragOffsetY = mouseY - menuY
-                    print("Started dragging menu")
-                end
-                
-                if Menu.EditorDragging then
-                    local newX = mouseX - Menu.EditorDragOffsetX
-                    local newY = mouseY - Menu.EditorDragOffsetY
-                    
-                    local maxX = math.max(0, screenW - menuWidth)
-                    local maxY = math.max(0, screenH - totalHeight)
-                    
-                    Menu.Position.x = math.max(0, math.min(maxX, newX))
-                    Menu.Position.y = math.max(0, math.min(maxY, newY))
-                end
-                
-                Menu.KeyStates[0x01] = true
-            else
-                Menu.EditorDragging = false
-                Menu.KeyStates[0x01] = false
-            end
-        end
-
-        if Susano and Susano.GetAsyncKeyState then
-            local upDown = Susano.GetAsyncKeyState(0x26)
-            local downDown = Susano.GetAsyncKeyState(0x28)
-            local leftDown = Susano.GetAsyncKeyState(0x25)
-            local rightDown = Susano.GetAsyncKeyState(0x27)
-
-            if upDown == true then
-                Menu.Position.y = math.max(0, Menu.Position.y - moveSpeed)
-            end
-            if downDown == true then
-                Menu.Position.y = math.min(screenH - 200, Menu.Position.y + moveSpeed)
-            end
-            if leftDown == true then
-                Menu.Position.x = math.max(0, Menu.Position.x - moveSpeed)
-            end
-            if rightDown == true then
-                Menu.Position.x = math.min(screenW - Menu.Position.width, Menu.Position.x + moveSpeed)
-            end
-
-            if Menu.IsKeyJustPressed(0x0D) then
-                local currentTab = nil
-                if Menu.OpenedCategory then
-                    local category = Menu.Categories[Menu.OpenedCategory]
-                    if category and category.hasTabs and category.tabs then
-                        currentTab = category.tabs[Menu.CurrentTab]
-                    end
-                end
-                if currentTab and currentTab.items then
-                    for _, item in ipairs(currentTab.items) do
-                        if item.name == "Editor Mode" and item.type == "toggle" then
-                            item.value = not item.value
-                            Menu.EditorMode = item.value
-                            break
-                        end
-                    end
-                end
-            end
         end
         return
     end
