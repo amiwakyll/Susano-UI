@@ -161,7 +161,7 @@ Menu.Position = {
     mainMenuHeight = 28,
     headerHeight = 112,
     footerHeight = 30,
-    footerSpacing = 5,
+    footerSpacing = 0,
     mainMenuSpacing = 0,
     footerRadius = 4,
     itemRadius = 4,
@@ -1477,7 +1477,7 @@ function Menu.DrawFooter()
     end
 
     footerY = scaledPos.y + totalHeight + scaledPos.footerSpacing
-    local footerWidth = scaledPos.width - 1
+    local footerWidth = scaledPos.width
     local footerHeight = scaledPos.footerHeight
     local footerRounding = scaledPos.footerRadius
 
@@ -1802,10 +1802,8 @@ function Menu.GetLayoutSegments()
     local footerY = itemsY + itemsH + footerSpacing
     table.insert(segments, {y = footerY, h = footerH})
     
-    local fullHeight = (itemsY + itemsH) - startY
-    if fullHeight <= 0 then
-        fullHeight = (footerY + footerH) - startY
-    end
+    -- One continuous frame: include the footer in the panel height.
+    local fullHeight = (footerY + footerH) - startY
     
     return segments, fullHeight
 end
@@ -1830,6 +1828,7 @@ function Menu.DrawBackground()
     Menu.DrawRect(x, y, width, panelHeight, 17, 20, 26, 185)
     Menu.DrawRect(x, y, width, 1, 205, 215, 230, 115)
     Menu.DrawRect(x, y, 1, panelHeight, 205, 215, 230, 95)
+    Menu.DrawRect(x, y + panelHeight - 1, width, 1, 145, 155, 170, 165)
     
     local startY = scaledPos.y
     local scale = Menu.Scale or 1.0
