@@ -232,7 +232,7 @@ end
 function Menu.DrawHeader()
     local scaledPos = Menu.GetScaledPosition()
     local scale = Menu.Scale or 1.0
-    local x, y, width = scaledPos.x, scaledPos.y, scaledPos.width - 1
+    local x, y, width = scaledPos.x, scaledPos.y, scaledPos.width
     local bannerHeight = Menu.Banner.height * scale
 
     -- Clean header: banner only; tab boxes start immediately beneath it.
@@ -1812,7 +1812,7 @@ function Menu.DrawBackground()
     local scaledPos = Menu.GetScaledPosition()
     local x = scaledPos.x
     local y = scaledPos.y
-    local width = scaledPos.width - 1
+    local width = scaledPos.width
     
     local segments, fullHeight = Menu.GetLayoutSegments()
 
@@ -1820,15 +1820,13 @@ function Menu.DrawBackground()
     local g = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) or 0
     local b = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) or 211
 
-    -- Layered shadow + metallic bevel create a subtle 3D/glass panel effect.
+    -- Exact-fit frame: no offset bevels or shadows extending past the boxes.
     local panelHeight = fullHeight
-    Menu.DrawRect(x + 7, y + 8, width, panelHeight, 0, 0, 0, 105)
-    Menu.DrawRect(x + 4, y + 5, width, panelHeight, 0, 0, 0, 85)
-    Menu.DrawRect(x - 1, y - 1, width + 2, panelHeight + 2, 105, 115, 130, 150)
     Menu.DrawRect(x, y, width, panelHeight, 17, 20, 26, 185)
-    Menu.DrawRect(x, y, width, 1, 205, 215, 230, 115)
-    Menu.DrawRect(x, y, 1, panelHeight, 205, 215, 230, 95)
-    Menu.DrawRect(x, y + panelHeight - 1, width, 1, 145, 155, 170, 165)
+    Menu.DrawRect(x, y, width, 1, 205, 215, 230, 105)
+    Menu.DrawRect(x, y, 1, panelHeight, 205, 215, 230, 85)
+    Menu.DrawRect(x + width - 1, y, 1, panelHeight, 145, 155, 170, 85)
+    Menu.DrawRect(x, y + panelHeight - 1, width, 1, 145, 155, 170, 145)
     
     local startY = scaledPos.y
     local scale = Menu.Scale or 1.0
