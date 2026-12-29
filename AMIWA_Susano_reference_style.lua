@@ -49,20 +49,22 @@ Menu.CurrentTopTab = 1
 Menu._usingDefaultCategories = true
 Menu.Categories = {
     { name = "Main Menu" },
-    { name = "Self Options",     hasTabs = true, tabs = { { name = "General", items = {} } } },
-    { name = "Online Options",   hasTabs = true, tabs = { { name = "General", items = {} } } },
-    { name = "Weapons Options",  hasTabs = true, tabs = { { name = "General", items = {} } } },
-    { name = "Emotes Options",   hasTabs = true, tabs = { { name = "General", items = {} } } },
-    { name = "Vehicle Options",  hasTabs = true, tabs = { { name = "General", items = {} } } },
-    { name = "Teleport Options", hasTabs = true, tabs = { { name = "General", items = {} } } },
-    { name = "Manual Bypass AC", hasTabs = true, tabs = { { name = "General", items = {} } } },
-    { name = "Server Options",   hasTabs = true, tabs = { { name = "General", items = {} } } },
-    { name = "Settings",         hasTabs = true, tabs = {
+    { name = "Player",        hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Online",        hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Visual",        hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Combat",        hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Vehicle",       hasTabs = true, tabs = { { name = "General", items = {} } } },
+    { name = "Miscellaneous", hasTabs = true, tabs = {
+        { name = "General", items = {} },
+        { name = "Anti-Cheat", items = {} },
+        { name = "Server", items = {} },
+    } },
+    { name = "Settings",      hasTabs = true, tabs = {
         { name = "General", items = {
             { name = "Menu Position",       type = "selector", options = { "Left", "Right" }, selected = 1 },
             { name = "Vertical Position",   type = "selector", options = { "Auto", "Top", "Middle", "Bottom" }, selected = 1 },
             { name = "Scroll Bar Position", type = "selector", options = { "Right", "Left" }, selected = 1 },
-            { name = "Menu Size",           type = "slider",   value = 115, min = 80, max = 150, step = 5 },
+            { name = "Menu Size",           type = "slider",   value = 100, min = 80, max = 150, step = 5 },
             { name = "Smooth Menu",         type = "slider",   value = 24,  min = 5,  max = 50,  step = 1 },
             { name = "Gradient",            type = "selector", options = { "1", "2" }, selected = 1 },
             { name = "Change Menu Keybind", type = "action" },
@@ -101,7 +103,7 @@ Menu.Banner = {
     height = 104
 }
 
-Menu.BrandStripHeight = 24
+Menu.BrandStripHeight = 22
 Menu.BrandText = "AMIWA MENU"
 
 Menu.bannerTexture = nil
@@ -177,7 +179,7 @@ Menu.Position = {
     scrollbarPadding = 7,
     headerRadius = 0
 }
-Menu.Scale = 1.15
+Menu.Scale = 1.0
 Menu.MenuSide = "Left"
 Menu.VerticalPos = "Auto"
 
