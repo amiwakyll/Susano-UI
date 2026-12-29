@@ -76,8 +76,8 @@ Menu.Banner = {
     height = 112
 }
 
--- AMIWA reference layout: separate label strip below the banner.
-Menu.BrandStripHeight = 24
+-- No extra label strip: tabs sit directly beneath the banner.
+Menu.BrandStripHeight = 0
 
 Menu.bannerTexture = nil
 Menu.bannerWidth = 0
@@ -162,7 +162,7 @@ Menu.Position = {
     headerHeight = 112,
     footerHeight = 30,
     footerSpacing = 5,
-    mainMenuSpacing = 5,
+    mainMenuSpacing = 0,
     footerRadius = 4,
     itemRadius = 4,
     scrollbarWidth = 14,
@@ -234,9 +234,8 @@ function Menu.DrawHeader()
     local scale = Menu.Scale or 1.0
     local x, y, width = scaledPos.x, scaledPos.y, scaledPos.width - 1
     local bannerHeight = Menu.Banner.height * scale
-    local stripHeight = Menu.BrandStripHeight * scale
 
-    -- Draw the supplied AMIWA logo as the banner background.
+    -- Clean header: banner only; tab boxes start immediately beneath it.
     Menu.DrawRect(x, y, width, bannerHeight, 8, 10, 14, 218)
     if Menu.Banner.enabled and Menu.bannerTexture then
         local drawImage = Susano and (Susano.DrawImage or Susano.DrawTexture)
@@ -244,15 +243,7 @@ function Menu.DrawHeader()
             pcall(drawImage, Menu.bannerTexture, x, y, width, bannerHeight)
         end
     end
-    -- No hardcoded title here: show only the supplied banner/logo image.
-
-    local stripY = y + bannerHeight
-    Menu.DrawRect(x, stripY, width, stripHeight, 12, 14, 18, 215)
-    Menu.DrawRect(x, stripY, width, 1 * scale, 145, 155, 170, 130)
-    local label = "AMIWA MENU"
-    local labelSize = 12
-    local labelWidth = (Susano and Susano.GetTextWidth and Susano.GetTextWidth(label, labelSize * scale)) or (#label * 7 * scale)
-    Menu.DrawText(x + (width - labelWidth) / 2, stripY + (stripHeight - labelSize * scale) / 2, label, labelSize, 0.92, 0.92, 0.92, 1.0)
+    -- Intentionally no "AMIWA MENU" strip or text.
 end
 
 function Menu.DrawScrollbar(x, startY, visibleHeight, selectedIndex, totalItems, isMainMenu, menuWidth)
@@ -521,7 +512,9 @@ function Menu.DrawItem(x, itemY, width, itemHeight, item, isSelected)
         return
     end
 
-    Menu.DrawRect(x, itemY, width, itemHeight, Menu.Colors.BackgroundDark.r, Menu.Colors.BackgroundDark.g, Menu.Colors.BackgroundDark.b, 50)
+    Menu.DrawRect(x, itemY, width, itemHeight, Menu.Colors.BackgroundDark.r, Menu.Colors.BackgroundDark.g, Menu.Colors.BackgroundDark.b, 62)
+    -- Fine divider gives each option a clean, evenly aligned box edge.
+    Menu.DrawRect(x + 1, itemY + itemHeight - 1, width - 2, 1, 135, 145, 160, 72)
 
     if isSelected then
         if Menu.SelectorY == 0 then
@@ -541,14 +534,14 @@ function Menu.DrawItem(x, itemY, width, itemHeight, item, isSelected)
         local baseB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 1.0
         local darkenAmount = 0.4
 
-        local selectorX = x
+        local selectorX = x + 1
         
         if Menu.GradientType == 2 then
             local gradientSteps = 120
-            local drawWidth = width - 1
+            local drawWidth = width - 2
             local stepWidth = drawWidth / gradientSteps
             local selectorY = drawY
-            local selectorHeight = itemHeight
+            local selectorHeight = itemHeight - 1
 
             for step = 0, gradientSteps - 1 do
                 local stepX = x + (step * stepWidth)
@@ -591,7 +584,7 @@ function Menu.DrawItem(x, itemY, width, itemHeight, item, isSelected)
         else
             local gradientSteps = 50
             local stepHeight = itemHeight / gradientSteps
-            local selectorWidth = width - 1
+            local selectorWidth = width - 2
     
             for step = 0, gradientSteps - 1 do
                 local stepY = drawY + (step * stepHeight)
@@ -625,7 +618,7 @@ function Menu.DrawItem(x, itemY, width, itemHeight, item, isSelected)
             end
         end
 
-        Menu.DrawRect(selectorX, drawY, 3, itemHeight, Menu.Colors.SelectedBg.r, Menu.Colors.SelectedBg.g, Menu.Colors.SelectedBg.b, 255)
+        Menu.DrawRect(selectorX, drawY, 2, itemHeight - 1, Menu.Colors.SelectedBg.r, Menu.Colors.SelectedBg.g, Menu.Colors.SelectedBg.b, 255)
     end
 
     local textX = x + (16 * scale)
