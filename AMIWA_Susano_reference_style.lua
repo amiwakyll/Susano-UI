@@ -236,7 +236,7 @@ function Menu.DrawHeader()
     local bannerHeight = Menu.Banner.height * scale
 
     -- Clean header: banner only; tab boxes start immediately beneath it.
-    Menu.DrawRect(x, y, width, bannerHeight, 8, 10, 14, 125)
+    Menu.DrawRect(x, y, width, bannerHeight, 8, 10, 14, 150)
     if Menu.Banner.enabled and Menu.bannerTexture then
         local drawImage = Susano and (Susano.DrawImage or Susano.DrawTexture)
         if drawImage then
@@ -528,11 +528,6 @@ function Menu.DrawItem(x, itemY, width, itemHeight, item, isSelected)
         end
         
         local drawY = Menu.SelectorY
-
-        -- Beveled selector: a bright upper lip and a darker lower edge.
-        Menu.DrawRect(selectorX, drawY, width - 2, math.max(1, 2 * scale), 255, 255, 255, 75)
-        Menu.DrawRect(selectorX, drawY + itemHeight - math.max(1, 2 * scale),
-            width - 2, math.max(1, 2 * scale), 0, 0, 0, 75)
 
         local baseR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 1.0
         local baseG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.0
@@ -1488,10 +1483,10 @@ function Menu.DrawFooter()
 
     if Susano and Susano.DrawRectFilled then
         Susano.DrawRectFilled(x, footerY, footerWidth, footerHeight,
-            0.025, 0.03, 0.04, 0.52,
+            0.025, 0.03, 0.04, 0.65,
             footerRounding)
     else
-        Menu.DrawRoundedRect(x, footerY, footerWidth, footerHeight, 7, 9, 13, 133, footerRounding)
+        Menu.DrawRoundedRect(x, footerY, footerWidth, footerHeight, 7, 9, 13, 166, footerRounding)
     end
 
     local footerPadding = 15 * scale
@@ -1825,18 +1820,13 @@ function Menu.DrawBackground()
     local g = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) or 0
     local b = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) or 211
 
-    -- Layered shadow + beveled frame for a subtle 3D panel effect.
+    -- Exact-fit frame: no offset bevels or shadows extending past the boxes.
     local panelHeight = fullHeight
-    Menu.DrawRect(x + 5, y + 7, width, panelHeight, 0, 0, 0, 95)
-    Menu.DrawRect(x + 3, y + 4, width, panelHeight, 4, 7, 12, 105)
-    Menu.DrawRect(x, y, width, panelHeight, 17, 20, 26, 90)
-
-    -- Raised top/left edges and recessed right/bottom edges.
-    Menu.DrawRect(x, y, width, 2, 220, 232, 245, 150)
-    Menu.DrawRect(x, y, 2, panelHeight, 220, 232, 245, 115)
-    Menu.DrawRect(x + width - 2, y + 1, 2, panelHeight - 2, 8, 11, 17, 175)
-    Menu.DrawRect(x + 1, y + panelHeight - 2, width - 2, 2, 5, 8, 13, 190)
-    Menu.DrawRect(x + 3, y + 3, width - 6, 1, 255, 255, 255, 28)
+    Menu.DrawRect(x, y, width, panelHeight, 17, 20, 26, 185)
+    Menu.DrawRect(x, y, width, 1, 205, 215, 230, 105)
+    Menu.DrawRect(x, y, 1, panelHeight, 205, 215, 230, 85)
+    Menu.DrawRect(x + width - 1, y, 1, panelHeight, 145, 155, 170, 85)
+    Menu.DrawRect(x, y + panelHeight - 1, width, 1, 145, 155, 170, 145)
     
     local startY = scaledPos.y
     local scale = Menu.Scale or 1.0
@@ -1945,11 +1935,11 @@ function Menu.DrawBackground()
                 end
                 
                 
-                local backgroundAlpha = 0.32
+                local backgroundAlpha = 0.48
                 
                
                 if isTabArea then
-                    backgroundAlpha = 0.46
+                    backgroundAlpha = 0.58
                 else
                    
                     local blackBackgroundItem = nil
@@ -1971,9 +1961,9 @@ function Menu.DrawBackground()
                     end
                     
                     if blackBackgroundItem and blackBackgroundItem.value == false then
-                        backgroundAlpha = 0.18
+                        backgroundAlpha = 0.24
                     else
-                        backgroundAlpha = 0.32
+                        backgroundAlpha = 0.48
                     end
                 end
 
