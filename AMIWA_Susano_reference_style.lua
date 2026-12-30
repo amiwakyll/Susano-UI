@@ -384,18 +384,7 @@ local function drawShadowText(x, y, text, size_px, r, g, b, a, fontId)
 end
 
 local function drawSoftShadow(x, y, w, h)
-    if not (Susano and Susano.DrawRoundedRectFilled) then return end
-    local layers = {
-        { pad = 8, alpha = 0.025 },
-        { pad = 6, alpha = 0.035 },
-        { pad = 4, alpha = 0.055 },
-        { pad = 2, alpha = 0.085 },
-        { pad = 1, alpha = 0.130 },
-    }
-    for _, l in ipairs(layers) do
-        local p = l.pad
-        Susano.DrawRoundedRectFilled(x - p, y - p + 1, w + p * 2, h + p * 2, p + 2.0, 0.0, 0.0, 0.0, l.alpha)
-    end
+    -- Backdrop shadows disabled for a clean, flat edge.
 end
 
 local function computeBannerRect(texW, texH, boxX, boxY, boxW, boxH)
@@ -1180,91 +1169,79 @@ end
 
 function Menu.DrawLoadingBar(alpha)
     if alpha <= 0 then return end
-    
+
     local screenWidth, screenHeight = Menu.GetScreenSize()
-
-    local centerX = screenWidth / 2
-    local centerY = screenHeight - 150
-    local radius = 40
-    local thickness = 8
-
-    local currentTime = GetGameTimer() or 0
+    local centerX, centerY = screenWidth * 0.5, screenHeight * 0.5
     local elapsedTime = 0
-    if Menu.LoadingStartTime then
-        elapsedTime = currentTime - Menu.LoadingStartTime
+    if Menu.LoadingStartTime and GetGameTimer then
+        elapsedTime = math.max(0, (GetGameTimer() or Menu.LoadingStartTime) - Menu.LoadingStartTime)
     end
 
-    local loadingText = ""
-    if elapsedTime < 1000 then
-        loadingText = "Injecting"
-    elseif elapsedTime < 2000 then
-        loadingText = "Have Fun !"
+    local progress = math.max(0.0, math.min(1.0, (Menu.LoadingProgress or 0.0) / 100.0))
+    local pulse = 0.5 + 0.5 * math.sin(elapsedTime / 260.0)
+    local panelW, panelH = 430, 154
+    local panelX, panelY = math.floor(centerX - panelW * 0.5), math.floor(centerY - panelH * 0.5)
+    local radius = 10
+
+    local function filledRect(x, y, w, h, r, g, b, a, rounding)
+        if Susano and Susano.DrawRoundedRectFilled then
+            Susano.DrawRoundedRectFilled(x, y, w, h, rounding or 0, r, g, b, a)
+        elseif Susano and Susano.DrawRectFilled then
+            Susano.DrawRectFilled(x, y, w, h, r, g, b, a, rounding or 0)
+        else
+            Menu.DrawRect(x, y, w, h, r, g, b, a)
+        end
+    end
+
+    -- Subtle dark overlay and layered panel.
+    filledRect(0, 0, screenWidth, screenHeight, 0.0, 0.0, 0.0, 0.48 * alpha, 0)
+    filledRect(panelX, panelY, panelW, panelH, 0.035, 0.035, 0.042, 0.98 * alpha, radius)
+
+    if Susano and Susano.DrawRoundedRect then
+        Susano.DrawRoundedRect(panelX, panelY, panelW, panelH, radius, 0.23, 0.23, 0.27, 0.95 * alpha, 1.0)
+    end
+
+    -- Header accent and branding.
+    filledRect(panelX + 1, panelY + 1, panelW - 2, 3, 0.72, 0.73, 0.77, alpha, 1)
+    Menu.DrawText(panelX + 24, panelY + 19, "AMIWA", 19, 0.98, 0.98, 0.99, alpha, bannerFont, true)
+    Menu.DrawText(panelX + 24, panelY + 43, "INITIALIZING INTERFACE", 10, 0.58, 0.59, 0.63, alpha, smallFont, true)
+
+    local phase
+    if elapsedTime < 750 then
+        phase = "VERIFYING SESSION"
+    elseif elapsedTime < 1500 then
+        phase = "LOADING ASSETS"
+    elseif elapsedTime < 2250 then
+        phase = "CHECKING PROTECTIONS"
     else
-        loadingText = "Have Fun !"
+        phase = "INITIALIZING INTERFACE"
     end
 
-    if loadingText ~= "" then
-        local textSize = 18
-        local textWidth = Menu.GetTextWidth(loadingText, textSize)
-        local textX = centerX - (textWidth / 2)
-        local textY = centerY - radius - 40
-        Menu.DrawText(textX, textY, loadingText, textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
+    local statusY = panelY + 78
+    Menu.DrawText(panelX + 24, statusY, phase, 13, 0.91, 0.91, 0.93, alpha, smallFont, true)
+
+    local percentText = string.format("%02d%%", math.floor(progress * 100 + 0.5))
+    local percentW = Menu.GetTextWidth(percentText, 13, smallFont)
+    Menu.DrawText(panelX + panelW - 24 - percentW, statusY, percentText, 13,
+        0.86, 0.87, 0.90, alpha, smallFont, true)
+
+    -- Smooth horizontal progress track.
+    local barX, barY, barW, barH = panelX + 24, panelY + 108, panelW - 48, 5
+    filledRect(barX, barY, barW, barH, 0.13, 0.13, 0.15, 0.98 * alpha, 3)
+    if progress > 0 then
+        filledRect(barX, barY, math.max(3, barW * progress), barH,
+            0.78, 0.79, 0.82, alpha, 3)
     end
 
-    local segments = 90
-    local step = 360 / segments
-    local startAngle = -90
-
-    for i = 0, segments do
-        local angle = math.rad(startAngle + (i * step))
-        local px = centerX + radius * math.cos(angle)
-        local py = centerY + radius * math.sin(angle)
-        local outlineSize = thickness + 4
-        
-        if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(px - outlineSize/2, py - outlineSize/2, outlineSize, outlineSize, 0.0, 0.0, 0.0, 1.0 * alpha, outlineSize/2)
-        else
-            Menu.DrawRect(px - outlineSize/2, py - outlineSize/2, outlineSize, outlineSize, 0, 0, 0, 255 * alpha)
-        end
+    -- Small animated activity indicator.
+    local dotX = panelX + 24
+    local dotY = panelY + 132
+    for i = 1, 3 do
+        local dotAlpha = (0.28 + 0.72 * (0.5 + 0.5 * math.sin(elapsedTime / 180.0 - i * 0.8))) * alpha
+        filledRect(dotX + (i - 1) * 9, dotY, 4, 4, 0.88, 0.89, 0.92, dotAlpha, 2)
     end
-
-    for i = 0, segments do
-        local angle = math.rad(startAngle + (i * step))
-        local px = centerX + radius * math.cos(angle)
-        local py = centerY + radius * math.sin(angle)
-        
-        if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(px - thickness/2, py - thickness/2, thickness, thickness, 0.15, 0.15, 0.15, 1.0 * alpha, thickness/2)
-        else
-            Menu.DrawRect(px - thickness/2, py - thickness/2, thickness, thickness, 38, 38, 38, 255 * alpha)
-        end
-    end
-
-    local progressSegments = math.floor(segments * (Menu.LoadingProgress / 100.0))
-    local accentR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 1.0
-    local accentG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.0
-    local accentB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 1.0
-
-    for i = 0, progressSegments do
-        local angle = math.rad(startAngle + (i * step))
-        local px = centerX + radius * math.cos(angle)
-        local py = centerY + radius * math.sin(angle)
-        
-        if Susano and Susano.DrawRectFilled then
-            Susano.DrawRectFilled(px - thickness/2, py - thickness/2, thickness + 1, thickness + 1, accentR, accentG, accentB, 1.0 * alpha, (thickness + 1)/2)
-        else
-            Menu.DrawRect(px - thickness/2, py - thickness/2, thickness + 1, thickness + 1, accentR * 255, accentG * 255, accentB * 255, 255 * alpha)
-        end
-    end
-
-    local percentText = string.format("%.0f%%", Menu.LoadingProgress)
-    local percentTextSize = 16
-    local percentTextWidth = Menu.GetTextWidth(percentText, percentTextSize)
-    local percentTextX = centerX - (percentTextWidth / 2)
-    local percentTextY = centerY - (percentTextSize / 2)
-    Menu.DrawText(percentTextX, percentTextY, percentText, percentTextSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
+    Menu.DrawText(panelX + 58, panelY + 127, "PLEASE WAIT", 10, 0.52, 0.53, 0.57, alpha, smallFont, true)
 end
-
 function Menu.DrawFooter()
     local categories = Menu.Categories or {}
     local scaledPos = Menu.GetScaledPosition()
@@ -1341,82 +1318,100 @@ function Menu.DrawKeySelector(alpha)
     if alpha <= 0 then return end
 
     local screenWidth, screenHeight = Menu.GetScreenSize()
-
-    local padding = 15
-    local cornerRadius = 8
-    local barHeight = 4
-    local lineHeight = 28
-    local textSize = 14
-    local headerHeight = 42
-
-    local width = 400
-    local startX = math.floor((screenWidth - width) / 2)
-    local startY = math.floor(screenHeight - 160)
+    local padding = 18
+    local width, height = 430, 116
+    local startX = math.floor((screenWidth - width) * 0.5)
+    local startY = math.floor(screenHeight - 178)
+    local radius = 11
 
     local itemName = Menu.BindingItem and (Menu.BindingItem.name or "Option") or "Menu Toggle"
     local keyName = Menu.BindingItem and Menu.BindingKeyName or Menu.SelectedKeyName
-    if not keyName then keyName = "..." end
-    local status = "press a key"
-    local rowText = itemName .. " [" .. keyName .. "] - " .. status
+    if not keyName or keyName == "" then keyName = "..." end
 
-    local totalHeight = headerHeight + barHeight + padding + lineHeight + padding
-
-    local menuR = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r) and (Menu.Colors.SelectedBg.r / 255.0) or 0.4
-    local menuG = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g) and (Menu.Colors.SelectedBg.g / 255.0) or 0.2
-    local menuB = (Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b) and (Menu.Colors.SelectedBg.b / 255.0) or 0.8
-
-    local bgAlpha = 0.65 * alpha
-    if Susano and Susano.DrawRectFilled then
-        Susano.DrawRectFilled(startX, startY, width, totalHeight, 0.0, 0.0, 0.0, bgAlpha, cornerRadius)
-    else
-        Menu.DrawRoundedRect(startX, startY, width, totalHeight, 0, 0, 0, math.floor(255 * bgAlpha), cornerRadius)
+    local function panel(x, y, w, h, r, g, b, a, rounding)
+        if Susano and Susano.DrawRoundedRectFilled then
+            Susano.DrawRoundedRectFilled(x, y, w, h, rounding or 0, r, g, b, a)
+        elseif Susano and Susano.DrawRectFilled then
+            Susano.DrawRectFilled(x, y, w, h, r, g, b, a, rounding or 0)
+        else
+            Menu.DrawRoundedRect(x, y, w, h, r * 255, g * 255, b * 255, a * 255, rounding or 0)
+        end
     end
 
-    local title = "KEYBIND"
-    local titleX = startX + padding
-    local titleY = startY + padding - 2
-    Menu.DrawText(titleX - 1, titleY - 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(titleX + 1, titleY - 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(titleX - 1, titleY + 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(titleX + 1, titleY + 1, title, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(titleX, titleY, title, textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
-
-    local barY = startY + headerHeight
-    local barLabel = "Choose a key"
-    local barLabelSize = 12
-    local barLabelW = Menu.GetTextWidth(barLabel, barLabelSize)
-    local barLabelX = startX + (width / 2) - (barLabelW / 2)
-    local barLabelY = barY - barLabelSize - 4
-    Menu.DrawText(barLabelX, barLabelY, barLabel, barLabelSize, 0.9, 0.9, 0.9, 1.0 * alpha, nil, true)
-
-    if Susano and Susano.DrawRectFilled then
-        Susano.DrawRectFilled(startX + padding, barY, width - 2 * padding, barHeight, menuR, menuG, menuB, 1.0 * alpha, 0)
-    else
-        Menu.DrawRect(startX + padding, barY, width - 2 * padding, barHeight, math.floor(menuR * 255), math.floor(menuG * 255), math.floor(menuB * 255), math.floor(255 * alpha))
+    local function line(x1, y1, x2, y2, r, g, b, a, thickness)
+        if Susano and Susano.DrawLine then
+            Susano.DrawLine(x1, y1, x2, y2, r, g, b, a, thickness or 1)
+        else
+            Menu.DrawRect(x1, y1, math.max(1, x2 - x1), thickness or 1, r * 255, g * 255, b * 255, a * 255)
+        end
     end
 
-    local rowY = barY + barHeight + padding
-    local textX = startX + padding
-    local textY = rowY + (lineHeight / 2) - (textSize / 2)
+    local a = alpha
+    local menuR = (Menu.Colors and Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.r)
+        and Menu.Colors.SelectedBg.r / 255.0 or 0.62
+    local menuG = (Menu.Colors and Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.g)
+        and Menu.Colors.SelectedBg.g / 255.0 or 0.62
+    local menuB = (Menu.Colors and Menu.Colors.SelectedBg and Menu.Colors.SelectedBg.b)
+        and Menu.Colors.SelectedBg.b / 255.0 or 0.66
 
-    Menu.DrawText(textX - 1, textY - 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(textX + 1, textY - 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(textX - 1, textY + 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(textX + 1, textY + 1, rowText, textSize, 0.0, 0.0, 0.0, 1.0 * alpha, nil, true)
-    Menu.DrawText(textX, textY, rowText, textSize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
+    -- Clean panel face without a shadow behind it.
+    panel(startX, startY, width, height, 0.075, 0.075, 0.083, 0.98 * a, radius)
 
-    local boxSize = 34
-    local boxX = startX + width - padding - boxSize
-    local boxY = rowY + (lineHeight / 2) - (boxSize / 2)
-    if Susano and Susano.DrawRectFilled then
-        Susano.DrawRectFilled(boxX, boxY, boxSize, boxSize, 0.12, 0.12, 0.12, 1.0 * alpha, 6)
-    else
-        Menu.DrawRect(boxX, boxY, boxSize, boxSize, 30, 30, 30, 255 * alpha)
+    -- Metallic rim, top sheen and inset face.
+    if Susano and Susano.DrawRoundedRect then
+        Susano.DrawRoundedRect(startX, startY, width, height, radius,
+            0.38, 0.38, 0.41, 0.95 * a, 1.0)
     end
+    panel(startX + 2, startY + 2, width - 4, 2, 0.72, 0.73, 0.76, 0.42 * a, 2)
+    panel(startX + 1, startY + 6, width - 2, 1, 0.22, 0.22, 0.25, 0.75 * a, 0)
 
-    local keySize = 18
-    local keyW = Menu.GetTextWidth(keyName, keySize)
-    Menu.DrawText(math.floor(boxX + (boxSize / 2) - (keyW / 2)), math.floor(boxY + (boxSize / 2) - (keySize / 2)), keyName, keySize, 1.0, 1.0, 1.0, 1.0 * alpha, nil, true)
+    local titleX, titleY = startX + padding, startY + 16
+    Menu.DrawText(titleX + 1, titleY + 1, "KEYBIND", 13,
+        0.0, 0.0, 0.0, 0.8 * a, smallFont, true)
+    Menu.DrawText(titleX, titleY, "KEYBIND", 13,
+        0.96, 0.96, 0.98, a, smallFont, true)
+
+    local hint = "CHOOSE A KEY"
+    local hintSize = 10
+    local hintW = Menu.GetTextWidth(hint, hintSize, smallFont)
+    Menu.DrawText(startX + (width - hintW) * 0.5, startY + 29, hint,
+        hintSize, 0.68, 0.69, 0.72, a, smallFont, true)
+
+    -- Recessed key selection rail with a raised metallic highlight.
+    local railX, railY, railW, railH = startX + padding, startY + 45, width - padding * 2, 5
+    panel(railX, railY + 2, railW, railH, 0.015, 0.015, 0.018, 0.95 * a, 3)
+    panel(railX, railY, railW, 2, 0.24, 0.24, 0.27, 0.95 * a, 2)
+    panel(railX, railY, railW, 1, 0.74, 0.75, 0.78, 0.88 * a, 1)
+    panel(railX, railY + 2, railW, 2, menuR, menuG, menuB, 0.95 * a, 2)
+
+    local rowY = startY + 67
+    local label = itemName .. "  -  press a key"
+    Menu.DrawText(titleX + 1, rowY + 1, label, 13,
+        0.0, 0.0, 0.0, 0.8 * a, uiFont, true)
+    Menu.DrawText(titleX, rowY, label, 13,
+        0.94, 0.94, 0.96, a, uiFont, true)
+
+    -- Floating keycap, with a dark lower extrusion and bright top edge.
+    local keyW, keyH = 42, 34
+    local keyX = startX + width - padding - keyW
+    local keyY = startY + 66
+    panel(keyX, keyY, keyW, keyH,
+        0.105, 0.105, 0.115, 1.0 * a, 7)
+    if Susano and Susano.DrawRoundedRect then
+        Susano.DrawRoundedRect(keyX, keyY, keyW, keyH, 7,
+            0.34, 0.34, 0.38, 0.95 * a, 1.0)
+    end
+    panel(keyX + 4, keyY + 3, keyW - 8, 1,
+        0.70, 0.71, 0.74, 0.45 * a, 1)
+
+    local keySize = 16
+    local keyTextW = Menu.GetTextWidth(keyName, keySize, smallFont)
+    Menu.DrawText(keyX + (keyW - keyTextW) * 0.5 + 1,
+        keyY + (keyH - keySize) * 0.5 + 1, keyName, keySize,
+        0.0, 0.0, 0.0, 0.9 * a, smallFont, true)
+    Menu.DrawText(keyX + (keyW - keyTextW) * 0.5,
+        keyY + (keyH - keySize) * 0.5 - 1, keyName, keySize,
+        1.0, 1.0, 1.0, a, smallFont, true)
 end
 
 function Menu.DrawKeybindsInterface(alpha)
@@ -1687,83 +1682,73 @@ function Menu.DrawNotifications(dt)
 
     local dtMs = (dt or 0.016) * 1000.0
     local screenW, screenH = Menu.GetScreenSize()
-    local cardH = 54
-    local gap = 8
-    local topMargin = 22
-    local sideMargin = 24
-    local iconBoxSize = 36
-    local iconPad = 9
-    local titleSize = 14
-    local descSize = 13
+    local cardH, gap = 58, 8
+    local topMargin, sideMargin = 26, 26
+    local iconBoxSize, iconPad = 36, 10
+    local titleSize, descSize = 13, 11
 
-    local idx = 1
-    local stackOffset = 0
+    local idx, stackOffset = 1, 0
     while idx <= #Menu.Notifications do
         local n = Menu.Notifications[idx]
         n.elapsed = n.elapsed + dtMs
+
         if n.elapsed >= n.duration then
             table.remove(Menu.Notifications, idx)
         else
-            local fadeIn = math.min(1.0, n.elapsed / 180.0)
+            local fadeIn = math.min(1.0, n.elapsed / 220.0)
             local remaining = n.duration - n.elapsed
-            local fadeOut = math.min(1.0, remaining / 240.0)
+            local fadeOut = math.min(1.0, remaining / 300.0)
             local a = math.max(0.0, math.min(fadeIn, fadeOut))
             local progress = math.max(0.0, math.min(1.0, remaining / n.duration))
 
             local titleW = Menu.GetTextWidth(n.title, titleSize, smallFont)
             local descW = (n.desc ~= "") and Menu.GetTextWidth(n.desc, descSize, uiFont) or 0
             local textW = math.max(titleW, descW)
-            local cardW = math.max(320, math.min(480, iconPad + iconBoxSize + 12 + textW + 22))
+            local cardW = math.max(300, math.min(430, iconPad + iconBoxSize + 14 + textW + 24))
 
             local targetX, targetY
             if Menu.NotifyPosition == "TopRight" then
-                targetX = screenW - sideMargin - cardW
-                targetY = topMargin + stackOffset
+                targetX, targetY = screenW - sideMargin - cardW, topMargin + stackOffset
             elseif Menu.NotifyPosition == "BottomRight" then
-                targetX = screenW - sideMargin - cardW
-                targetY = screenH - topMargin - cardH - stackOffset
+                targetX, targetY = screenW - sideMargin - cardW, screenH - topMargin - cardH - stackOffset
             else
-                targetX = math.floor((screenW - cardW) * 0.5)
-                targetY = topMargin + stackOffset
+                targetX, targetY = math.floor((screenW - cardW) * 0.5), topMargin + stackOffset
             end
 
-            if n.animY == nil then
-                n.animY = targetY - 10
-            end
-            n.animY = n.animY + (targetY - n.animY) * 0.25
-            if math.abs(n.animY - targetY) < 0.3 then n.animY = targetY end
+            if n.animY == nil then n.animY = targetY - 14 end
+            n.animY = n.animY + (targetY - n.animY) * 0.22
+            if math.abs(n.animY - targetY) < 0.25 then n.animY = targetY end
 
-            local nx = targetX
-            local ny = n.animY
-
-            -- Soft ambient shadow
+            local nx, ny = targetX, n.animY
+            -- Notification card without any backdrop shadow.
             if Susano and Susano.DrawRoundedRectFilled then
-                for _, l in ipairs({ { p = 5, al = 0.04 }, { p = 2, al = 0.10 } }) do
-                    Susano.DrawRoundedRectFilled(nx - l.p, ny - l.p + 1, cardW + l.p * 2, cardH + l.p * 2, 7.0 + l.p, 0.0, 0.0, 0.0, l.al * a)
-                end
-            end
-
-            -- Dark card body + rounded border
-            if Susano and Susano.DrawRoundedRectFilled then
-                Susano.DrawRoundedRectFilled(nx, ny, cardW, cardH, 7.0, 0.04, 0.04, 0.05, 0.95 * a)
+                Susano.DrawRoundedRectFilled(nx, ny, cardW, cardH, 9,
+                    0.045, 0.045, 0.052, 0.98 * a)
             else
-                Menu.DrawRect(nx, ny, cardW, cardH, 0.04, 0.04, 0.05, 0.95 * a)
+                Menu.DrawRect(nx, ny, cardW, cardH, 0.035, 0.035, 0.042, 0.97 * a)
             end
             if Susano and Susano.DrawRoundedRect then
-                Susano.DrawRoundedRect(nx, ny, cardW, cardH, 7.0, 0.24, 0.24, 0.28, 0.85 * a, 1.0)
+                Susano.DrawRoundedRect(nx, ny, cardW, cardH, 9,
+                    0.25, 0.25, 0.29, 0.90 * a, 1.0)
+            end
+            if Susano and Susano.DrawRectFilled then
+                Susano.DrawRectFilled(nx + 1, ny + 1, cardW - 2, 2,
+                    0.68, 0.69, 0.73, 0.85 * a, 1)
             end
 
-            -- Bottom progress bar clipped cleanly inside card corners
-            local barH = 2.5
-            local barY = ny + cardH - barH
-            local drawProgress = function()
+            -- Timer bar.
+            local barH, barY = 2, ny + cardH - 2
+            local function drawProgress()
                 if Susano and Susano.DrawRectFilled then
-                    Susano.DrawRectFilled(nx, barY, cardW, barH, 0.16, 0.16, 0.18, 0.85 * a, 0.0)
+                    Susano.DrawRectFilled(nx + 2, barY, cardW - 4, barH,
+                        0.15, 0.15, 0.17, 0.95 * a, 0)
                     if progress > 0 then
-                        Susano.DrawRectFilled(nx, barY, cardW * progress, barH, 0.88, 0.88, 0.92, a, 0.0)
+                        Susano.DrawRectFilled(nx + 2, barY, (cardW - 4) * progress, barH,
+                            0.82, 0.83, 0.86, a, 0)
                     end
                 else
-                    Menu.DrawRect(nx, barY, cardW * progress, barH, 0.88, 0.88, 0.92, a)
+                    Menu.DrawRect(nx + 2, barY, (cardW - 4) * progress, barH,
+                        0.82, 0.83, 0.86, 255 * a)
                 end
             end
             if Susano and Susano.WithClipRect then
@@ -1772,28 +1757,34 @@ function Menu.DrawNotifications(dt)
                 drawProgress()
             end
 
-            -- Left icon square badge + white bell icon
-            local ix = nx + iconPad
-            local iy = ny + (cardH - iconBoxSize) * 0.5
+            -- Icon badge and bell.
+            local ix, iy = nx + iconPad, ny + (cardH - iconBoxSize) * 0.5 - 1
             if Susano and Susano.DrawRoundedRectFilled then
-                Susano.DrawRoundedRectFilled(ix, iy, iconBoxSize, iconBoxSize, 7.0, 0.11, 0.11, 0.13, 0.96 * a)
+                Susano.DrawRoundedRectFilled(ix, iy, iconBoxSize, iconBoxSize, 8,
+                    0.12, 0.12, 0.14, 0.98 * a)
             else
-                Menu.DrawRect(ix, iy, iconBoxSize, iconBoxSize, 0.11, 0.11, 0.13, 0.96 * a)
+                Menu.DrawRect(ix, iy, iconBoxSize, iconBoxSize, 0.12, 0.12, 0.14, 250 * a)
             end
             if Susano and Susano.DrawRoundedRect then
-                Susano.DrawRoundedRect(ix, iy, iconBoxSize, iconBoxSize, 7.0, 0.30, 0.30, 0.34, 0.90 * a, 1.0)
+                Susano.DrawRoundedRect(ix, iy, iconBoxSize, iconBoxSize, 8,
+                    0.32, 0.32, 0.36, 0.85 * a, 1.0)
             end
             drawBellIcon(ix + iconBoxSize * 0.5, iy + iconBoxSize * 0.5, a)
 
-            -- Title & message text
+            -- Text hierarchy.
             local tx = ix + iconBoxSize + 12
             if n.desc ~= "" then
-                Menu.DrawText(tx + 1, ny + 10, n.title, titleSize, 0.0, 0.0, 0.0, 0.65 * a, smallFont, true)
-                Menu.DrawText(tx,     ny + 9,  n.title, titleSize, 0.98, 0.98, 0.98, a, smallFont, true)
-                Menu.DrawText(tx,     ny + 28, n.desc,  descSize,  0.74, 0.74, 0.78, a, uiFont, true)
+                Menu.DrawText(tx + 1, ny + 13, n.title, titleSize,
+                    0.0, 0.0, 0.0, 0.55 * a, smallFont, true)
+                Menu.DrawText(tx, ny + 12, n.title, titleSize,
+                    0.98, 0.98, 0.99, a, smallFont, true)
+                Menu.DrawText(tx, ny + 33, n.desc, descSize,
+                    0.68, 0.69, 0.73, a, uiFont, true)
             else
-                Menu.DrawText(tx + 1, ny + (cardH - titleSize) * 0.5,     n.title, titleSize, 0.0, 0.0, 0.0, 0.65 * a, smallFont, true)
-                Menu.DrawText(tx,     ny + (cardH - titleSize) * 0.5 - 1, n.title, titleSize, 0.98, 0.98, 0.98, a, smallFont, true)
+                Menu.DrawText(tx + 1, ny + (cardH - titleSize) * 0.5,
+                    n.title, titleSize, 0.0, 0.0, 0.0, 0.55 * a, smallFont, true)
+                Menu.DrawText(tx, ny + (cardH - titleSize) * 0.5 - 1,
+                    n.title, titleSize, 0.98, 0.98, 0.99, a, smallFont, true)
             end
 
             stackOffset = stackOffset + cardH + gap
@@ -1801,7 +1792,6 @@ function Menu.DrawNotifications(dt)
         end
     end
 end
-
 function Menu.Render()
     if Menu.TopLevelTabs and (not Menu.Categories or Menu._usingDefaultCategories) then
         Menu.UpdateCategoriesFromTopTab()
