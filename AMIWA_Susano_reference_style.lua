@@ -1,4 +1,18 @@
 local Menu = {}
+
+-- Console notification helper restored from the supplied reference file.
+if type(Menu.Notify) ~= "function" then
+    function Menu.Notify(msg, kind)
+        kind = kind or "info"
+        local prefix = "^3[Susano]^7 "
+        if kind == "success" then
+            prefix = "^2[Susano]^7 "
+        elseif kind == "warning" or kind == "Disable" then
+            prefix = "^1[Susano]^7 "
+        end
+        print(prefix .. tostring(msg))
+    end
+end
 Menu.Visible = false
 Menu.CurrentCategory = 2
 Menu.CurrentPage = 1
